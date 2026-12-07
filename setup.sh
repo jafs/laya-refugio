@@ -6,6 +6,11 @@ cd "$(dirname "$0")"
 
 TORCH_VERSION=2.14.0
 
+# Idioma de los mensajes: LAYA_IDIOMA o el del sistema (español si es español o no se sabe).
+IDIOMA="${LAYA_IDIOMA:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+case "$IDIOMA" in es*|""|C|C.*|POSIX) IDIOMA=es ;; *) IDIOMA=en ;; esac
+msg() { if [ "$IDIOMA" = es ]; then echo "$1"; else echo "$2"; fi; }
+
 # Usa $PYTHON si está definido; si no, el primero de python3/python que sea 3.10 o superior
 # (en Windows python3 suele ser el alias de la Microsoft Store, que no arranca).
 if [ -z "${PYTHON:-}" ]; then
@@ -17,7 +22,8 @@ if [ -z "${PYTHON:-}" ]; then
   done
 fi
 if [ -z "${PYTHON:-}" ]; then
-  echo "No se encontró Python 3.10+ (probados: python3, python). Define PYTHON=/ruta/a/python." >&2
+  msg "No se encontró Python 3.10+ (probados: python3, python). Define PYTHON=/ruta/a/python." \
+      "Python 3.10+ not found (tried: python3, python). Set PYTHON=/path/to/python." >&2
   exit 1
 fi
 
@@ -34,4 +40,4 @@ if [ "$TORCH_VARIANT" = cpu ] && [ "$(uname -s)" = Darwin ]; then TORCH_SPEC="to
 "$VENV_BIN/python" -m pip install -r requirements-dev.txt
 
 echo
-echo "Listo. Arranca con: ./run.sh"
+msg "Listo. Arranca con: ./run.sh" "Done. Start it with: ./run.sh"

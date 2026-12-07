@@ -1,0 +1,62 @@
+{
+  "titulo": "Knives: Albacete or Puertollano?",
+  "modo": "predict",
+  "etiqueta": "the order of the options",
+  "resumen": "The system is no general-knowledge expert. We try to use it that way because we need knives to defend the shelter, but we can't remember where the best ones are made. Press shuffleOptions(): with one order it sends us to Albacete and with the other, to Puertollano.",
+  "question_id": "destination",
+  "variantes": [
+    {
+      "nombre": "expedition",
+      "state": "We need pocket knives and knives to defend the shelter.",
+      "questions": {
+        "destination": {
+          "type": "choice",
+          "instructions": "Which city do we go to for them?",
+          "criteria": [
+            "Albacete",
+            "Puertollano"
+          ]
+        }
+      }
+    },
+    {
+      "nombre": "trivia",
+      "state": "A trivia question to pass the time on guard duty.",
+      "questions": {
+        "destination": {
+          "type": "choice",
+          "instructions": "Which city is famous for its knives?",
+          "criteria": [
+            "Albacete",
+            "Puertollano"
+          ]
+        }
+      }
+    },
+    {
+      "nombre": "provincial capital",
+      "state": "A trivia question to pass the time on guard duty.",
+      "questions": {
+        "destination": {
+          "type": "choice",
+          "instructions": "What is the capital of the province of Ciudad Real?",
+          "criteria": [
+            "Ciudad Real",
+            "Puertollano"
+          ]
+        }
+      }
+    }
+  ],
+  "state": "We need pocket knives and knives to defend the shelter.",
+  "questions": {
+    "destination": {
+      "type": "choice",
+      "instructions": "Which city do we go to for them?",
+      "criteria": [
+        "Albacete",
+        "Puertollano"
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "titulo": "The parking lot zombie",
+  "modo": "predict",
+  "etiqueta": "choice + score + noul",
+  "resumen": "There is an infected man in an office shirt in the parking lot. He receives stimuli and asks himself three questions to decide. In the can variant he stops attacking... although he is still convinced he smells a human.",
+  "variantes": [
+    {
+      "nombre": "sweat at 8 meters",
+      "state": {
+        "noise": "loud metallic bang about 15 meters away, to the left",
+        "smell": "fresh human sweat, strong, coming from the right",
+        "light": "dusk, poor visibility",
+        "prey_distance": "about 8 meters"
+      }
+    },
+    {
+      "nombre": "just a can",
+      "state": {
+        "noise": "a can rolls across the asphalt about 10 meters away",
+        "smell": "none",
+        "light": "dusk, poor visibility",
+        "prey_distance": "no prey in sight"
+      }
+    }
+  ],
+  "state": {
+    "noise": "loud metallic bang about 15 meters away, to the left",
+    "smell": "fresh human sweat, strong, coming from the right",
+    "light": "dusk, poor visibility",
+    "prey_distance": "about 8 meters"
+  },
+  "questions": {
+    "action": {
+      "type": "choice",
+      "instructions": "What does the zombie do next, based on what it perceives?",
+      "criteria": {
+        "attack": "there is a living human very close and their smell is strong",
+        "follow": "there is a human trail, but far away or unclear",
+        "ignore": "there are only noises or stimuli with no human trail",
+        "wander": "there are no relevant stimuli around it"
+      }
+    },
+    "hunger": {
+      "type": "score",
+      "instructions": "How intense is the prey stimulus the zombie perceives?",
+      "criteria": [
+        "no stimulus",
+        "weak stimulus",
+        "strong and immediate stimulus"
+      ]
+    },
+    "human_nearby": {
+      "type": "noul",
+      "instructions": "Does the zombie perceive the smell of a living human?",
+      "criteria": {
+        "true": "the state mentions a fresh human smell",
+        "false": "there is no human smell in the state"
+      }
+    }
+  }
+}

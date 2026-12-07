@@ -20,21 +20,23 @@ import time
 from datetime import date
 from pathlib import Path
 
+from app.i18n import t
+
 from . import comun
 from .progreso import Progreso
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--modelo", help="carpeta de un checkpoint local; por defecto, el de Hugging Face")
+    p = argparse.ArgumentParser(description=t("calibrar.descripcion"))
+    p.add_argument("--modelo", help=t("cli.modelo"))
     p.add_argument("--checkpoint", default="multilingual", choices=["multilingual", "english"])
-    p.add_argument("--dispositivo", default="cpu", help="cpu (por defecto), cuda, cuda:1...")
+    p.add_argument("--dispositivo", default="cpu", help=t("calibrar.dispositivo"))
     p.add_argument("--datos", type=Path, default=comun.DATOS / "calibracion.jsonl")
     p.add_argument("--prueba", type=Path, default=comun.DATOS / "prueba.jsonl")
     p.add_argument("--minimo-cubeta", type=int, default=30,
-                   help="respuestas mínimas para ajustar una cubeta (tipo + nº de opciones) por separado")
-    p.add_argument("--salida", type=Path, help="por defecto calibracion/<checkpoint o carpeta>.json")
-    p.add_argument("--progreso", type=Path, help="fichero JSONL de eventos para la terminal web")
+                   help=t("calibrar.minimo_cubeta"))
+    p.add_argument("--salida", type=Path, help=t("calibrar.salida"))
+    p.add_argument("--progreso", type=Path, help=t("cli.progreso"))
     a = p.parse_args()
     progreso = Progreso(a.progreso)
 
@@ -43,28 +45,28 @@ def main() -> None:
 
     t0 = time.time()
     progreso("inicio", script="calibrar", modelo=nombre)
-    progreso("fase", texto="cargando el modelo")
+    progreso.fase("cargando_modelo")
     agente = comun.cargar_agente(a.modelo, a.checkpoint, a.dispositivo)
-    print(f"Modelo cargado en {agente.device} ({time.time() - t0:.0f} s)")
-    progreso("fase", texto=f"modelo cargado en {agente.device}", dispositivo=str(agente.device))
+    print(t("calibrar.cargado", dispositivo=agente.device, s=time.time() - t0))
+    progreso.fase("modelo_cargado", dispositivo=str(agente.device))
 
     t0 = time.time()
     calibracion_reg = comun.logits_crudos(agente, comun.leer_jsonl(a.datos),
-                                          avance=progreso.avance("situaciones de calibración"))
+                                          avance=progreso.avance("calibracion"))
     prueba_reg = comun.logits_crudos(agente, comun.leer_jsonl(a.prueba),
-                                     avance=progreso.avance("situaciones de prueba"))
-    print(f"{len(calibracion_reg) + len(prueba_reg)} respuestas en {time.time() - t0:.0f} s\n")
+                                     avance=progreso.avance("prueba"))
+    print(t("calibrar.respuestas", n=len(calibracion_reg) + len(prueba_reg), s=time.time() - t0))
 
     ajuste = comun.calibrar(calibracion_reg, a.minimo_cubeta)
     antes = comun.metricas(prueba_reg)
     despues = comun.metricas(prueba_reg, ajuste)
-    print(comun.tabla(f"Prueba SIN calibrar ({a.prueba.name})", antes))
+    print(comun.tabla(t("calibrar.sin", fichero=a.prueba.name), antes))
     print()
-    print(comun.tabla(f"Prueba CALIBRADA ({a.prueba.name})", despues))
+    print(comun.tabla(t("calibrar.con", fichero=a.prueba.name), despues))
     print()
-    print("Temperaturas por tipo (choice, score, noul):", ajuste["temperature"])
-    print("Temperaturas por cubeta:", ajuste["temperature_by_options"] or "ninguna (pocos datos)")
-    print("\nLos aciertos no cambian al calibrar; lo que debe bajar es el ECE (y la NLL).")
+    print(t("calibrar.por_tipo", t=ajuste["temperature"]))
+    print(t("calibrar.por_cubeta", t=ajuste["temperature_by_options"] or t("calibrar.ninguna")))
+    print(t("calibrar.nota"))
 
     comun.guardar_json(salida, {
         "checkpoint": a.checkpoint,
@@ -77,7 +79,7 @@ def main() -> None:
         "prueba": {"sin_calibrar": antes["total"], "calibrada": despues["total"]},
     })
     relativa = salida.relative_to(comun.RAIZ) if salida.is_relative_to(comun.RAIZ) else salida
-    print(f"\nGuardado en {relativa}")
+    print(t("calibrar.guardado", ruta=relativa))
     progreso("resultado", antes=antes, despues=despues, temperaturas=ajuste["temperature"],
              por_cubeta=ajuste["temperature_by_options"], salida=relativa.as_posix())
     progreso("fin", segundos=round(time.time() - t0))

@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from .i18n import ErrorDeEstado, ErrorDeValor, Texto
+
 REPO = "convaiinnovations/laya"
 # Versión fija de los pesos: la que se probó con laya==0.3.20. Al subirla se descarga la nueva.
 REVISION = "55cf4c4ebb4ebe31b2550e8bdf3bd21b99753851"
@@ -66,27 +68,27 @@ class Cerebro:
                  modelos_locales: Optional[Dict[str, str]] = None, calibracion: Optional[str] = None):
         desconocidos = [c for c in checkpoints if c not in CHECKPOINTS]
         if desconocidos:
-            raise ValueError(f"Checkpoints desconocidos: {desconocidos}. Opciones: {sorted(CHECKPOINTS)}")
+            raise ErrorDeValor("cerebro.checkpoints_desconocidos", desconocidos=desconocidos,
+                               opciones=sorted(CHECKPOINTS))
         if defecto not in checkpoints:
-            raise ValueError(f"El checkpoint por defecto ({defecto}) tiene que estar en {checkpoints}")
+            raise ErrorDeValor("cerebro.defecto_fuera", defecto=defecto, checkpoints=checkpoints)
         self.checkpoints = checkpoints
         self.defecto = defecto
         self.dispositivo_pedido = dispositivo
         if precision not in ("auto", "fp16", "fp32"):
-            raise ValueError(f"Precisión desconocida: {precision}. Opciones: auto, fp16, fp32")
+            raise ErrorDeValor("cerebro.precision_desconocida", precision=precision)
         self.precision_pedida = precision
         # Carpetas con checkpoints propios (los que exporta entrenamiento/lora.py) que sustituyen
         # a los de Hugging Face, y temperaturas de entrenamiento/calibrar.py.
         self.modelos_locales = {n: r for n, r in (modelos_locales or {}).items() if n in checkpoints}
         for nombre, ruta in self.modelos_locales.items():
             if not (Path(ruta) / "rl_agent_config.json").is_file():
-                raise ValueError(f"LAYA_MODELO_{nombre.upper()}={ruta} no es un checkpoint de Laya "
-                                 "(falta rl_agent_config.json)")
+                raise ErrorDeValor("cerebro.variable_no_es_checkpoint", nombre=nombre.upper(), ruta=ruta)
         self.calibracion_ruta = calibracion
         self.calibracion = _leer_calibracion(calibracion) if calibracion else None
         if self.calibracion and self.calibracion["checkpoint"] not in checkpoints:
-            raise ValueError(f"La calibración {calibracion} es para {self.calibracion['checkpoint']}, "
-                             f"que no está en {checkpoints}")
+            raise ErrorDeValor("cerebro.calibracion_fuera", ruta=calibracion,
+                               checkpoint=self.calibracion["checkpoint"], checkpoints=checkpoints)
         self.router = None
         self._rutas: Dict[str, str] = {}
         self._cambio: Dict[str, Any] = {"en_curso": False, "error": None}
@@ -116,7 +118,7 @@ class Cerebro:
             self._instalar(self._crear_router(rutas, self.modelos_locales, self.calibracion))
             self._estado.update(fase="listo", segundos_carga=round(time.time() - t0, 1))
         except Exception as exc:  # noqa: BLE001 - se enseña tal cual en la terminal
-            self._estado.update(fase="error", error=f"{type(exc).__name__}: {exc}")
+            self._estado.update(fase="error", error=_describir(exc))
 
     def _localizar(self, nombre: str) -> str:
         """Ruta local del checkpoint. Solo descarga si no está ya en la caché."""
@@ -160,10 +162,7 @@ class Cerebro:
 
         dispositivo = None if self.dispositivo_pedido == "auto" else self.dispositivo_pedido
         if dispositivo and dispositivo.startswith("cuda") and not torch.cuda.is_available():
-            raise RuntimeError(
-                f"Se pidió LAYA_DEVICE={dispositivo}, pero esta instalación de torch "
-                f"({torch.__version__}) no ve ninguna GPU CUDA."
-            )
+            raise ErrorDeEstado("cerebro.sin_cuda", dispositivo=dispositivo, version=torch.__version__)
         modelos = {nombre: (locales[nombre], None) if nombre in locales else (ruta, CHECKPOINTS[nombre])
                    for nombre, ruta in rutas.items()}
         router = Router(models=modelos, device=dispositivo, default=self.defecto,
@@ -194,14 +193,15 @@ class Cerebro:
         en segundo plano y la terminal sigue respondiendo con el anterior hasta que está listo.
         """
         if not self.listo:
-            raise RuntimeError("El cerebro todavía no ha terminado de arrancar")
+            raise ErrorDeEstado("cerebro.arrancando")
         if self._cambio["en_curso"]:
-            raise RuntimeError("Ya se está cambiando de cerebro")
+            raise ErrorDeEstado("cerebro.cambio_en_curso")
         if modelo and not (Path(modelo) / "rl_agent_config.json").is_file():
-            raise ValueError(f"{modelo} no es un checkpoint de Laya (falta rl_agent_config.json)")
+            raise ErrorDeValor("cerebro.no_es_checkpoint", ruta=modelo)
         datos = _leer_calibracion(calibracion) if calibracion else None
         if datos and datos["checkpoint"] != self.defecto:
-            raise ValueError(f"La calibración {calibracion} es para {datos['checkpoint']}, no para {self.defecto}")
+            raise ErrorDeValor("cerebro.calibracion_otro", ruta=calibracion, checkpoint=datos["checkpoint"],
+                               defecto=self.defecto)
 
         locales = {n: r for n, r in self.modelos_locales.items() if n != self.defecto}
         if modelo:
@@ -228,7 +228,7 @@ class Cerebro:
                 self._cambio = {"en_curso": False, "error": None}
                 _liberar(viejo)
             except Exception as exc:  # noqa: BLE001 - se enseña en la terminal; sigue el anterior
-                self._cambio = {"en_curso": False, "error": f"{type(exc).__name__}: {exc}"}
+                self._cambio = {"en_curso": False, "error": _describir(exc)}
 
         threading.Thread(target=cargar, daemon=True, name="cambio-cerebro").start()
 
@@ -282,7 +282,8 @@ class Cerebro:
         """Decide el checkpoint. Si el Router elige uno que no hemos descargado, usa el defecto."""
         decision = dict(self.router.route(estado, preguntas, model=modelo))
         if decision["model"] not in self.checkpoints:
-            decision["reason"] += f" (no descargado: se usa {self.defecto})"
+            # El motivo se completa en el idioma de cada petición (ver app/main.py).
+            decision["reason"] = Texto("api.no_descargado", defecto=self.defecto, previo=decision["reason"])
             decision["model"] = self.defecto
         return decision
 
@@ -332,6 +333,15 @@ class Cerebro:
                        id_pregunta, rondas, semilla)
 
 
+def _describir(exc: Exception):
+    """El error tal como se enseña en la terminal: `Tipo: mensaje`, traducible si se puede."""
+    from .i18n import ErrorTraducible
+
+    if isinstance(exc, ErrorTraducible):
+        return Texto("api.error_con_tipo", tipo=type(exc).__name__, texto=exc.texto)
+    return f"{type(exc).__name__}: {exc}"
+
+
 def _leer_calibracion(ruta: str) -> Dict[str, Any]:
     import json
 
@@ -339,7 +349,7 @@ def _leer_calibracion(ruta: str) -> Dict[str, Any]:
         datos = json.load(f)
     temperaturas = datos.get("temperature")
     if not isinstance(temperaturas, list) or len(temperaturas) != 3:
-        raise ValueError(f"{ruta}: 'temperature' tiene que ser una lista de 3 números (choice, score, noul)")
+        raise ErrorDeValor("cerebro.temperaturas", ruta=ruta)
     datos.setdefault("checkpoint", "multilingual")
     datos.setdefault("temperature_by_options", {})
     return datos
@@ -402,12 +412,12 @@ def barajar(predecir, estado: Any, preguntas: Dict[str, Any], id_pregunta: str,
             rondas: int = 6, semilla: Optional[int] = None) -> Dict[str, Any]:
     pregunta = preguntas.get(id_pregunta)
     if not pregunta or pregunta.get("type") != "choice":
-        raise ValueError(f"'{id_pregunta}' tiene que ser una pregunta de tipo choice")
+        raise ErrorDeValor("cerebro.barajar_no_choice", pregunta=id_pregunta)
     criterios = pregunta.get("criteria")
     if isinstance(criterios, list):
         criterios = {c: None for c in criterios}
     if not isinstance(criterios, dict) or len(criterios) < 2:
-        raise ValueError("Para barajar hacen falta al menos dos opciones")
+        raise ErrorDeValor("cerebro.barajar_pocas_opciones")
 
     azar = random.Random(semilla)
     resultados = []

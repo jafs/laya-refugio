@@ -12,6 +12,8 @@ const ui = {
   inicio: Date.now(),
   modo: "predict",          // "predict" o "horda": cómo se evalúa lo que hay en pantalla
   confirmarBorrado: null,
+  estadoCerebro: null,      // último /api/status, para repintar al cambiar de idioma
+  repintar: null,           // repinta el último resultado (al cambiar de idioma)
 };
 
 // ------------------------------------------------------------------ utilidades
@@ -26,14 +28,15 @@ function bloques(p) {
   return "█".repeat(llenos) + "░".repeat(ANCHO_BARRA - llenos);
 }
 
-const num = (v, d = 2) => Number(v).toFixed(d).replace(".", ",");
-const pct = (v) => `${Math.round(v * 100)} %`;
-const zombis = (n) => `${n} ${n === 1 ? "zombi" : "zombis"}`;
+const num = (v, d = 2) => (idioma === "es" ? Number(v).toFixed(d).replace(".", ",") : Number(v).toFixed(d));
+const pct = (v) => `${Math.round(v * 100)}${idioma === "es" ? " " : ""}%`;
+const zombis = (n) => `${n} ${t(n === 1 ? "zombi" : "zombis")}`;
 
 async function api(ruta, cuerpo, metodo) {
-  const opciones = cuerpo === undefined && !metodo ? {} : {
+  // Accept-Language: la API contesta los errores (y los ejemplos) en el idioma de la terminal.
+  const opciones = cuerpo === undefined && !metodo ? { headers: { "Accept-Language": idioma } } : {
     method: metodo || "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Accept-Language": idioma },
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   };
   const r = await fetch(ruta, opciones);
@@ -53,12 +56,7 @@ function avisar(texto, error = false) {
 }
 
 // ------------------------------------------------------------------ arranque
-const PASOS = [
-  { id: "comprobando", texto: "buscar pesos en la caché local" },
-  { id: "descargando", texto: "descargar pesos de Hugging Face" },
-  { id: "cargando", texto: "montar el cerebro en memoria" },
-  { id: "listo", texto: "calentar motores" },
-];
+const PASOS = ["comprobando", "descargando", "cargando", "listo"].map((id) => ({ id }));
 const ORDEN_FASES = ["arrancando", "comprobando", "descargando", "cargando", "listo"];
 
 let progresoCarga = 85;
@@ -70,10 +68,10 @@ function pintarArranque(s) {
 
   $("pasos").innerHTML = PASOS.map((paso) => {
     const indice = ORDEN_FASES.indexOf(paso.id);
-    let texto = paso.texto;
+    let texto = t(`paso.${paso.id}`);
     if (paso.id === "descargando") {
       if (fase === "descargando") texto += ` (${s.descargado_mb} / ${s.total_mb} MB)`;
-      else if (posicion > indice && !bajado) texto = "descargar pesos: ya estaban aquí, sin tocar la red";
+      else if (posicion > indice && !bajado) texto = t("paso.ya_estaban");
     }
     if (paso.id === "cargando" && s.dispositivo) texto += ` (${s.dispositivo})`;
     const hecho = fase === "listo" || posicion > indice;
@@ -92,18 +90,26 @@ function pintarArranque(s) {
 
   const fallo = $("fallo");
   fallo.hidden = fase !== "error";
-  if (fase === "error") fallo.textContent = `CEREBRO: SIN RESPUESTA\n\n${s.error}`;
+  if (fase === "error") fallo.textContent = `${t("cerebro.sin_respuesta")}\n\n${s.error}`;
+}
+
+function nombreFase(fase) {
+  const clave = `fase.${fase || "arrancando"}`;
+  return TEXTOS.es[clave] ? t(clave) : String(fase).toUpperCase();
 }
 
 function pintarCabecera(s) {
+  ui.estadoCerebro = s;
   const estado = $("estado-cerebro");
   estado.classList.toggle("error", s.fase === "error");
   if (s.listo) {
     const cerebro = s.cerebro && s.cerebro !== "original" ? s.cerebro : s.defecto;
-    const cambio = s.cambio?.en_curso ? ` · cargando ${s.cambio.hacia}...` : "";
-    estado.textContent = `CEREBRO: LISTO · ${cerebro}${s.calibracion ? " (calibrado)" : ""} · ${s.dispositivo} · ${s.precision}${cambio}`;
+    const cambio = s.cambio?.en_curso ? t("cerebro.cargando_hacia", { hacia: s.cambio.hacia }) : "";
+    estado.textContent = t("cerebro.listo", {
+      cerebro, calibrado: s.calibracion ? t("calibrado") : "", dispositivo: s.dispositivo, precision: s.precision, cambio,
+    });
   } else {
-    estado.textContent = `CEREBRO: ${(s.fase || "arrancando").toUpperCase()}`;
+    estado.textContent = t("cerebro.fase", { fase: nombreFase(s.fase) });
   }
 }
 
@@ -139,7 +145,7 @@ function pintarLista() {
   const boton = (e, i, marca) => `
     <li><button type="button" data-i="${i}" aria-current="${e === ui.actual}">
       ${marca} ${escapar(e.titulo)}
-      <span class="modo">${escapar(e.etiqueta || (e.modo === "horda" ? "horda" : "una situación"))}</span>
+      <span class="modo">${escapar(e.etiqueta || t(e.modo === "horda" ? "modo.horda" : "modo.una"))}</span>
     </button></li>`;
   const fijos = [];
   const propias = [];
@@ -168,7 +174,7 @@ function seleccionar(ejemplo) {
   const variantes = ejemplo.variantes || [];
   $("variantes").hidden = !variantes.length;
   $("variantes").innerHTML = variantes.length
-    ? '<span class="pista">variantes:</span>' + variantes.map((v, i) =>
+    ? `<span class="pista">${t("variantes")}</span>` + variantes.map((v, i) =>
       `<button type="button" class="variante" data-v="${i}">${escapar(v.nombre)}</button>`).join("")
     : "";
   if (variantes.length) {
@@ -187,8 +193,8 @@ function elegirVariante(i) {
 function pintarModo() {
   const horda = ui.modo === "horda";
   $("modo-horda").checked = horda;
-  $("etiqueta-estado").textContent = horda ? "ESTADOS DE LA HORDA" : "ESTADO";
-  $("evaluar").textContent = horda ? "soltarHorda()" : "evaluar()";
+  $("etiqueta-estado").textContent = t(horda ? "estado.horda" : "estado");
+  $("evaluar").textContent = t(horda ? "boton.soltar_horda" : "boton.evaluar");
   actualizarBotones();
 }
 
@@ -209,9 +215,14 @@ function cargarDatos(estado, preguntas) {
   $("estado").value = typeof estado === "string" ? estado : JSON.stringify(estado, null, 2);
   $("preguntas").value = JSON.stringify(preguntas, null, 2);
   pintarPreguntas();
-  $("resultados").innerHTML = '<p class="vacio">&gt; esperando órdenes_</p>';
-  $("meta").textContent = "";
+  limpiarResultados();
   avisar("");
+}
+
+function limpiarResultados() {
+  ui.repintar = null;
+  $("resultados").innerHTML = `<p class="vacio">${t("esperando")}</p>`;
+  $("meta").textContent = "";
 }
 
 function leerPreguntas() {
@@ -220,7 +231,7 @@ function leerPreguntas() {
     if (!preguntas || typeof preguntas !== "object" || Array.isArray(preguntas)) throw new Error();
     return preguntas;
   } catch {
-    throw new Error("Las preguntas no son un JSON válido (un objeto con una entrada por pregunta).");
+    throw new Error(t("preguntas.invalidas"));
   }
 }
 
@@ -230,7 +241,7 @@ function leerEstado() {
     let estados;
     try { estados = JSON.parse(texto); } catch { estados = null; }
     if (!Array.isArray(estados) || !estados.length) {
-      throw new Error("La horda tiene que ser una lista JSON con un estado por zombi.");
+      throw new Error(t("horda.invalida"));
     }
     return estados;
   }
@@ -265,7 +276,7 @@ function pintarPreguntas() {
       opciones = c.map((v, i) => `<li><b>${i}</b>: ${escapar(v)}</li>`).join("");
     } else if (q.type === "noul" && c) {
       opciones = ["true", "false"].filter((k) => c[k])
-        .map((k) => `<li><b>${k === "true" ? "sí" : "no"}</b>: ${escapar(c[k])}</li>`).join("");
+        .map((k) => `<li><b>${t(k === "true" ? "si" : "no")}</b>: ${escapar(c[k])}</li>`).join("");
     }
     return `<div class="pregunta">
       <span class="id">${escapar(id)}</span><span class="tipo">${escapar(q.type)}</span>
@@ -301,13 +312,13 @@ function pintarRespuesta(id, r, pregunta) {
     cuerpo = Object.entries(r.probabilities).map(([k, p]) => filaProbabilidad(k, p, k === r.choice)).join("");
   } else if (r.type === "score") {
     const niveles = Object.keys(r.probabilities).length;
-    veredicto = `${num(r.score)} de ${niveles - 1}`;
+    veredicto = t("score.de", { valor: num(r.score), max: niveles - 1 });
     cuerpo = Object.entries(r.probabilities).map(([k, p]) =>
       filaProbabilidad(`${k} · ${r.legend?.[k] ?? ""}`, p, Math.round(r.score) === Number(k))).join("");
-    cuerpo += '<p class="detalle">valor esperado: la media de los niveles pesada por su probabilidad</p>';
+    cuerpo += `<p class="detalle">${t("score.detalle")}</p>`;
   } else if (r.type === "noul") {
-    veredicto = r.noul >= 0.5 ? "SÍ" : "NO";
-    cuerpo = filaProbabilidad("P(verdadero)", r.noul, true);
+    veredicto = t(r.noul >= 0.5 ? "noul.si" : "noul.no");
+    cuerpo = filaProbabilidad(t("noul.p"), r.noul, true);
   }
 
   let sello = "";
@@ -315,14 +326,14 @@ function pintarRespuesta(id, r, pregunta) {
   if (umbral && umbral.question === id) {
     const automatico = r.answer_confidence >= umbral.min;
     sello = automatico
-      ? `<span class="sello">DECIDE LA MÁQUINA (≥ ${num(umbral.min)})</span>`
-      : `<span class="sello alerta">REVISIÓN HUMANA (&lt; ${num(umbral.min)})</span>`;
+      ? `<span class="sello">${t("sello.maquina", { min: num(umbral.min) })}</span>`
+      : `<span class="sello alerta">${t("sello.humano", { min: num(umbral.min) })}</span>`;
   }
 
   return `<section class="respuesta">
     <div class="titular">
       <span>${escapar(id)} <span class="pista">· ${escapar(pregunta?.instructions || "")}</span></span>
-      <span class="pista">seguridad ${pct(r.answer_confidence ?? r.confidence)}</span>
+      <span class="pista">${t("seguridad", { p: pct(r.answer_confidence ?? r.confidence) })}</span>
     </div>
     <div class="veredicto">${escapar(veredicto)}</div>
     ${cuerpo}
@@ -331,6 +342,7 @@ function pintarRespuesta(id, r, pregunta) {
 }
 
 function pintarDecision(datos, preguntas) {
+  ui.repintar = () => pintarDecision(datos, preguntas);
   $("resultados").innerHTML = Object.entries(datos.answers)
     .map(([id, r]) => pintarRespuesta(id, r, preguntas[id])).join("");
   const ruta = datos.routing || {};
@@ -339,39 +351,41 @@ function pintarDecision(datos, preguntas) {
 }
 
 function pintarBarajado(datos, preguntas) {
+  ui.repintar = () => pintarBarajado(datos, preguntas);
   const primera = datos.resultados[0].eleccion;
   const filas = datos.resultados.map((r, i) => `
     <tr>
-      <td>${i === 0 ? "original" : i === 1 ? "invertido" : `baraja ${i - 1}`}</td>
+      <td>${i === 0 ? t("barajar.original") : i === 1 ? t("barajar.invertido") : t("barajar.baraja", { n: i - 1 })}</td>
       <td>${escapar(r.orden.join(" · "))}</td>
       <td class="${r.eleccion !== primera ? "distinta" : ""}">${escapar(r.eleccion)}</td>
       <td>${num(r.probabilidad)}</td>
     </tr>`).join("");
   const total = datos.resultados.length;
   const sello = datos.estable
-    ? `<span class="sello">ESTABLE: la misma respuesta en ${total} de ${total} órdenes</span>`
-    : `<span class="sello alerta">CAMBIA DE OPINIÓN en ${datos.cambios} de ${total} órdenes</span>`;
+    ? `<span class="sello">${t("barajar.estable", { total })}</span>`
+    : `<span class="sello alerta">${t("barajar.cambia", { cambios: datos.cambios, total })}</span>`;
   $("resultados").innerHTML = `
     <p>${sello}</p>
-    <p class="detalle">Pregunta <b>${escapar(datos.pregunta)}</b>: ${escapar(preguntas[datos.pregunta]?.instructions || "")}</p>
+    <p class="detalle">${t("barajar.pregunta")} <b>${escapar(datos.pregunta)}</b>: ${escapar(preguntas[datos.pregunta]?.instructions || "")}</p>
     <table class="tabla">
-      <thead><tr><th>ronda</th><th>orden de las opciones</th><th>elige</th><th>prob.</th></tr></thead>
+      <thead><tr><th>${t("barajar.col_ronda")}</th><th>${t("barajar.col_orden")}</th><th>${t("barajar.col_elige")}</th><th>${t("col.prob")}</th></tr></thead>
       <tbody>${filas}</tbody>
     </table>`;
-  $("meta").textContent = `${total} rondas`;
+  $("meta").textContent = t("barajar.rondas", { n: total });
 }
 
 function pintarHorda(datos, preguntas, estados) {
+  ui.repintar = () => pintarHorda(datos, preguntas, estados);
   const id = preguntaBarajable(preguntas) || Object.keys(preguntas)[0];
   const recuento = {};
   const filas = datos.resultados.map((res, i) => {
     const r = res.answers[id];
-    const valor = r.type === "choice" ? r.choice : r.type === "score" ? num(r.score) : (r.noul >= 0.5 ? "SÍ" : "NO");
+    const valor = r.type === "choice" ? r.choice : r.type === "score" ? num(r.score) : t(r.noul >= 0.5 ? "noul.si" : "noul.no");
     const p = r.type === "choice" ? r.probabilities[r.choice] : r.answer_confidence;
     recuento[valor] = (recuento[valor] || 0) + 1;
     const e = estados[i];
     const percibe = typeof e === "string" ? e : Object.values(e ?? {}).join(" · ");
-    return `<tr><td>zombi ${String(i + 1).padStart(2, "0")}</td><td class="percibe" title="${escapar(percibe)}">${escapar(percibe)}</td><td>${escapar(valor)}</td><td>${num(p)}</td></tr>`;
+    return `<tr><td>${t("horda.zombi", { n: String(i + 1).padStart(2, "0") })}</td><td class="percibe" title="${escapar(percibe)}">${escapar(percibe)}</td><td>${escapar(valor)}</td><td>${num(p)}</td></tr>`;
   }).join("");
   const n = datos.resultados.length;
   const resumen = Object.entries(recuento).sort((a, b) => b[1] - a[1])
@@ -381,10 +395,10 @@ function pintarHorda(datos, preguntas, estados) {
   if (datos.uno_a_uno_ms) {
     const max = Math.max(datos.lote_ms, datos.uno_a_uno_ms);
     tiempos = `<section class="respuesta">
-      <div class="titular"><span>tiempo total para ${zombis(n)}</span></div>
-      <div class="fila"><span class="nombre">en lote</span><span class="bloques">${bloques(datos.lote_ms / max)}</span><span class="valor">${Math.round(datos.lote_ms)} ms</span></div>
-      <div class="fila"><span class="nombre">uno a uno</span><span class="bloques">${bloques(datos.uno_a_uno_ms / max)}</span><span class="valor">${Math.round(datos.uno_a_uno_ms)} ms</span></div>
-      <p class="detalle">${num(datos.lote_ms_por_estado, 1)} ms por zombi en lote, ${num(datos.uno_a_uno_ms_por_estado, 1)} ms uno a uno</p>
+      <div class="titular"><span>${t("horda.tiempo_total", { zombis: zombis(n) })}</span></div>
+      <div class="fila"><span class="nombre">${t("horda.lote")}</span><span class="bloques">${bloques(datos.lote_ms / max)}</span><span class="valor">${Math.round(datos.lote_ms)} ms</span></div>
+      <div class="fila"><span class="nombre">${t("horda.uno_a_uno")}</span><span class="bloques">${bloques(datos.uno_a_uno_ms / max)}</span><span class="valor">${Math.round(datos.uno_a_uno_ms)} ms</span></div>
+      <p class="detalle">${t("horda.por_zombi", { lote: num(datos.lote_ms_por_estado, 1), uno: num(datos.uno_a_uno_ms_por_estado, 1) })}</p>
     </section>`;
   }
 
@@ -394,7 +408,7 @@ function pintarHorda(datos, preguntas, estados) {
       ${resumen}
     </section>
     ${tiempos}
-    <table class="tabla"><thead><tr><th>zombi</th><th>percibe</th><th>decisión</th><th>prob.</th></tr></thead><tbody>${filas}</tbody></table>`;
+    <table class="tabla"><thead><tr><th>${t("horda.col_zombi")}</th><th>${t("horda.col_percibe")}</th><th>${t("horda.col_decision")}</th><th>${t("col.prob")}</th></tr></thead><tbody>${filas}</tbody></table>`;
   $("meta").textContent = `${zombis(n)} · ${Math.round(datos.lote_ms)} ms`;
 }
 
@@ -412,7 +426,7 @@ async function ejecutar(accion) {
 
   ui.ocupado = true;
   actualizarBotones();
-  avisar(accion === "barajar" ? "barajando opciones..." : "pensando (es un decir)...");
+  avisar(t(accion === "barajar" ? "aviso.barajando" : "aviso.pensando"));
   try {
     if (accion === "barajar") {
       const datos = await api("/api/permute", {
@@ -434,37 +448,56 @@ async function ejecutar(accion) {
 }
 
 // ------------------------------------------------------------------ modo libre
-const PLANTILLA = {
-  titulo: "Prueba nueva",
-  resumen: "Modo libre: describe lo que se percibe, define tus preguntas y pulsa evaluar(). "
-    + "Si el resultado merece la pena, guárdala con guardar().",
-  modo: "predict",
-  propio: true,
-  nuevo: true,
-  state: { situacion: "un zombi olfatea la puerta del almacén de comida y empuja con el hombro" },
-  questions: {
-    decision: {
-      type: "choice",
-      instructions: "¿Qué hacemos con el almacén?",
-      criteria: {
-        reforzar: "la puerta aguanta, pero hay riesgo de que ceda",
-        evacuar: "la puerta está a punto de ceder o hay muchos zombis",
-        ignorar: "no hay peligro real para el almacén",
+// Lo que ve el modelo (estado y preguntas) también va en el idioma de la terminal.
+const PLANTILLA_DATOS = {
+  es: {
+    state: { situacion: "un zombi olfatea la puerta del almacén de comida y empuja con el hombro" },
+    questions: {
+      decision: {
+        type: "choice",
+        instructions: "¿Qué hacemos con el almacén?",
+        criteria: {
+          reforzar: "la puerta aguanta, pero hay riesgo de que ceda",
+          evacuar: "la puerta está a punto de ceder o hay muchos zombis",
+          ignorar: "no hay peligro real para el almacén",
+        },
       },
+      peligro: { type: "noul", instructions: "¿Hay peligro inmediato para el refugio?" },
     },
-    peligro: { type: "noul", instructions: "¿Hay peligro inmediato para el refugio?" },
+  },
+  en: {
+    state: { situation: "a zombie sniffs at the food storeroom door and shoves it with its shoulder" },
+    questions: {
+      decision: {
+        type: "choice",
+        instructions: "What do we do about the storeroom?",
+        criteria: {
+          reinforce: "the door holds, but there is a risk it gives way",
+          evacuate: "the door is about to give way or there are many zombies",
+          ignore: "there is no real danger to the storeroom",
+        },
+      },
+      danger: { type: "noul", instructions: "Is there immediate danger to the shelter?" },
+    },
   },
 };
 
+function plantilla() {
+  return {
+    titulo: t("plantilla.titulo"), resumen: t("plantilla.resumen"), modo: "predict", propio: true, nuevo: true,
+    ...structuredClone(PLANTILLA_DATOS[idioma]),
+  };
+}
+
 function nuevaPrueba() {
-  seleccionar(structuredClone(PLANTILLA));
+  seleccionar(plantilla());
   if ($("preguntas").hidden) $("alternar-json").click();
   $("estado").focus();
 }
 
 function abrirFormulario() {
   const a = ui.actual;
-  $("campo-titulo").value = a.nuevo ? "" : `${a.titulo} (${a.propio ? "copia" : "mi versión"})`;
+  $("campo-titulo").value = a.nuevo ? "" : `${a.titulo} (${t(a.propio ? "copia" : "mi_version")})`;
   $("campo-resumen").value = a.nuevo ? "" : a.resumen || "";
   $("form-guardar").hidden = false;
   $("campo-titulo").focus();
@@ -494,9 +527,9 @@ async function guardarPrueba(titulo, resumen, id) {
   try {
     const guardada = await api(id ? `/api/custom/${id}` : "/api/custom", datos, id ? "PUT" : "POST");
     await recargar(guardada.id);
-    avisar(`guardada en mis pruebas: ${guardada.titulo}`);
+    avisar(t("aviso.guardada", { titulo: guardada.titulo }));
   } catch (e) {
-    avisar(`No se pudo guardar: ${e.message}`, true);
+    avisar(t("aviso.no_guardada", { error: e.message }), true);
   }
 }
 
@@ -510,12 +543,12 @@ async function recargar(idPropia) {
 function reiniciarBorrado() {
   clearTimeout(ui.confirmarBorrado);
   ui.confirmarBorrado = null;
-  $("borrar").textContent = "[borrar()]";
+  $("borrar").textContent = t("boton.borrar");
 }
 
 async function borrarPrueba() {
   if (!ui.confirmarBorrado) {
-    $("borrar").textContent = "[¿seguro? pulsa otra vez]";
+    $("borrar").textContent = t("boton.borrar_seguro");
     ui.confirmarBorrado = setTimeout(reiniciarBorrado, 4000);
     return;
   }
@@ -525,21 +558,17 @@ async function borrarPrueba() {
     await api(`/api/custom/${id}`, undefined, "DELETE");
     await recargar(null);
     seleccionar(ui.ejemplos[0]);
-    avisar(`borrada: ${titulo}`);
+    avisar(t("aviso.borrada", { titulo }));
   } catch (e) {
-    avisar(`No se pudo borrar: ${e.message}`, true);
+    avisar(t("aviso.no_borrada", { error: e.message }), true);
   }
 }
 
 // ------------------------------------------------------------------ entrenamiento
-const NOMBRE_TRABAJO = { calibrar: "calibrar", lora: "entrenarLoRA", evaluar: "evaluar" };
-const SELLOS = {
-  en_curso: ["EN CURSO", ""], terminado: ["TERMINADO", ""], error: ["ERROR", "alerta"],
-  cancelado: ["CANCELADO", "alerta"], interrumpido: ["INTERRUMPIDO", "alerta"],
-};
-const entreno = { cerebros: [], seleccionado: null, vigilando: false };
+const SELLOS = { en_curso: "", terminado: "", error: "alerta", cancelado: "alerta", interrumpido: "alerta" };
+const entreno = { cerebros: [], seleccionado: null, vigilando: false, ultimo: null };
 
-const porcentaje = (v, d = 1) => `${num(v * 100, d)} %`;
+const porcentaje = (v, d = 1) => `${num(v * 100, d)}${idioma === "es" ? " " : ""}%`;
 const millones = (n) => `${num(n / 1e6, n < 1e7 ? 2 : 0)} M`;
 
 function mostrarVista(vista) {
@@ -556,7 +585,7 @@ function mostrarVista(vista) {
 }
 
 function nombreCerebro(id, calibrado) {
-  return `${id}${calibrado ? " (calibrado)" : ""}`;
+  return `${id}${calibrado ? t("calibrado") : ""}`;
 }
 
 async function cargarCerebros() {
@@ -572,11 +601,11 @@ async function cargarCerebros() {
     entreno.seleccionado = datos.activo;
     $("cerebro-calibrado").checked = Boolean(datos.calibracion);
   }
-  $("cerebro-activo").textContent = `en uso: ${nombreCerebro(datos.activo, datos.calibracion)}`;
+  $("cerebro-activo").textContent = t("cerebro.en_uso", { nombre: nombreCerebro(datos.activo, datos.calibracion) });
   $("lista-cerebros").innerHTML = entreno.cerebros.map((c) => `
     <button type="button" class="cerebro" data-c="${escapar(c.id)}" aria-pressed="${c.id === entreno.seleccionado}">
       <span class="nombre">${c.id === datos.activo ? "● " : ""}${escapar(c.id)}</span>
-      <span class="pista">${escapar(c.descripcion)}${c.calibracion ? " · calibración disponible" : " · sin calibrar"}</span>
+      <span class="pista">${escapar(c.descripcion)}${t(c.calibracion ? "cerebro.calibracion_disponible" : "cerebro.sin_calibrar")}</span>
     </button>`).join("");
   for (const id of ["cal-cerebro", "eval-cerebro"]) {
     const previo = $(id).value;
@@ -596,7 +625,7 @@ function pintarSeleccionCerebro() {
 async function usarCerebro() {
   const aviso = $("aviso-cerebro");
   aviso.classList.remove("error");
-  aviso.textContent = "cambiando de cerebro...";
+  aviso.textContent = t("cerebro.cambiando");
   $("usar-cerebro").disabled = true;
   try {
     await api("/api/brain", { cerebro: entreno.seleccionado, calibrado: $("cerebro-calibrado").checked });
@@ -606,7 +635,7 @@ async function usarCerebro() {
       pintarCabecera(s);
       if (!s.cambio?.en_curso) {
         if (s.cambio?.error) throw new Error(s.cambio.error);
-        aviso.textContent = `en uso: ${nombreCerebro(s.cerebro, s.calibracion)}`;
+        aviso.textContent = t("cerebro.en_uso", { nombre: nombreCerebro(s.cerebro, s.calibracion) });
         break;
       }
       await new Promise((ok) => setTimeout(ok, 700));
@@ -688,7 +717,7 @@ function curva(valores) {
   const puntos = logs.map((v, i) => `${((i / (logs.length - 1)) * ancho).toFixed(1)},${(4 + (1 - (v - min) / rango) * (alto - 8)).toFixed(1)}`);
   const guias = [0.25, 0.5, 0.75].map((f) => `<line x1="0" x2="${ancho}" y1="${alto * f}" y2="${alto * f}" class="guia"/>`).join("");
   return `<svg class="curva" viewBox="0 0 ${ancho} ${alto}" preserveAspectRatio="none" role="img"
-    aria-label="Curva de pérdida">${guias}<polyline points="${puntos.join(" ")}"/></svg>`;
+    aria-label="${t("curva.etiqueta")}">${guias}<polyline points="${puntos.join(" ")}"/></svg>`;
 }
 
 function barra(etiqueta, hechas, total, valor) {
@@ -702,92 +731,100 @@ function tablaMetricas(m, titulo) {
     <tr class="${nombre === "TOTAL" ? "total" : ""}"><td>${escapar(nombre)}</td><td>${r.n}</td>
     <td>${porcentaje(r.aciertos)}</td><td>${porcentaje(r.seguridad_media)}</td><td>${num(r.ece, 3)}</td></tr>`).join("");
   return `<section class="respuesta"><div class="titular"><span>${escapar(titulo)}</span></div>
-    <table class="tabla"><thead><tr><th>pregunta</th><th>n</th><th>aciertos</th><th>seguridad</th><th title="Error de calibración esperado: distancia entre lo seguro que dice estar y lo que acierta de verdad. 0 es perfecto.">ECE</th></tr></thead>
+    <table class="tabla"><thead><tr><th>${t("metricas.col_pregunta")}</th><th>n</th><th>${t("metricas.col_aciertos")}</th><th>${t("metricas.col_seguridad")}</th><th title="${t("ece.titulo")}">ECE</th></tr></thead>
     <tbody>${filas}</tbody></table>
-    <p class="detalle">ECE: distancia entre lo seguro que dice estar y lo que acierta (0 es perfecto).</p></section>`;
+    <p class="detalle">${t("ece.detalle")}</p></section>`;
 }
 
 function pintarLora(e) {
   let html = "";
   const epocas = e.orden.epocas;
   if (e.modelo) {
-    html += `<p class="detalle">${escapar(e.modelo.dispositivo)} · ${e.modelo.capas} capas con LoRA · `
-      + `${millones(e.modelo.entrenables)} entrenables de ${millones(e.modelo.total)} `
-      + `(${porcentaje(e.modelo.entrenables / e.modelo.total)}) · ${e.modelo.casos} situaciones</p>`;
+    html += `<p class="detalle">${t("lora.modelo", {
+      dispositivo: escapar(e.modelo.dispositivo), capas: e.modelo.capas, entrenables: millones(e.modelo.entrenables),
+      total: millones(e.modelo.total), proporcion: porcentaje(e.modelo.entrenables / e.modelo.total), casos: e.modelo.casos,
+    })}</p>`;
   }
   if (e.lote) {
     const l = e.lote;
     const hechos = (l.epoca - 1) * l.lotes + l.lote;
     const restantes = epocas * l.lotes - hechos;
-    const eta = e.estado === "en_curso" ? ` · quedan ~${Math.ceil((restantes * l.s_lote) / 60)} min` : "";
-    html += barra(`época ${l.epoca} de ${epocas}`, l.lote, l.lotes);
-    html += barra("total", hechos, epocas * l.lotes, `${Math.round((100 * hechos) / (epocas * l.lotes))} %`);
-    html += `<p class="detalle">pérdida media ${num(l.media, 4)} · ${num(l.s_lote, 2)} s por lote${eta}</p>`;
+    const eta = e.estado === "en_curso" ? t("lora.quedan", { min: Math.ceil((restantes * l.s_lote) / 60) }) : "";
+    html += barra(t("lora.epoca_de", { epoca: l.epoca, epocas }), l.lote, l.lotes);
+    html += barra(t("lora.total"), hechos, epocas * l.lotes, pct(hechos / (epocas * l.lotes)));
+    html += `<p class="detalle">${t("lora.perdida_media", { media: num(l.media, 4), s: num(l.s_lote, 2), eta })}</p>`;
   }
   if (e.curva.length > 1) {
-    html += `<section class="respuesta"><div class="titular"><span>pérdida por lote</span>
-      <span class="pista">${num(e.curva[0], 3)} → ${num(e.curva[e.curva.length - 1], 3)} · escala logarítmica</span></div>
+    html += `<section class="respuesta"><div class="titular"><span>${t("lora.perdida_lote")}</span>
+      <span class="pista">${t("lora.escala_log", { desde: num(e.curva[0], 3), hasta: num(e.curva[e.curva.length - 1], 3) })}</span></div>
       ${curva(e.curva)}</section>`;
   }
   const filas = [];
-  if (e.validacion_inicial) filas.push(["antes", null, e.validacion_inicial, null]);
-  for (const ep of e.epocas) filas.push([`época ${ep.epoca}`, ep.perdida, ep, ep.segundos]);
+  if (e.validacion_inicial) filas.push([t("lora.antes"), null, e.validacion_inicial, null]);
+  for (const ep of e.epocas) filas.push([t("lora.epoca", { epoca: ep.epoca }), ep.perdida, ep, ep.segundos]);
   if (filas.length) {
-    html += `<table class="tabla"><thead><tr><th>validación</th><th>pérdida</th><th>aciertos</th><th title="Pérdida logarítmica: castiga dar la respuesta correcta con poca seguridad y, sobre todo, fallar muy seguro. Cuanto más baja, mejor.">NLL</th><th title="Error de calibración esperado: distancia entre lo seguro que dice estar y lo que acierta de verdad. 0 es perfecto.">ECE</th><th>tiempo</th></tr></thead><tbody>${
+    html += `<table class="tabla"><thead><tr><th>${t("lora.col_validacion")}</th><th>${t("lora.col_perdida")}</th><th>${t("metricas.col_aciertos")}</th><th title="${t("nll.titulo")}">NLL</th><th title="${t("ece.titulo")}">ECE</th><th>${t("lora.col_tiempo")}</th></tr></thead><tbody>${
       filas.map(([n, perdida, v, s]) => `<tr><td>${n}</td><td>${perdida == null ? "—" : num(perdida, 4)}</td>
         <td>${porcentaje(v.aciertos)}</td><td>${num(v.nll, 3)}</td><td>${num(v.ece, 3)}</td><td>${s == null ? "—" : `${s} s`}</td></tr>`).join("")
-    }</tbody></table><p class="detalle">NLL: pérdida logarítmica, castiga sobre todo fallar muy seguro (más baja, mejor). ECE: distancia entre lo seguro que dice estar y lo que acierta (0 es perfecto).</p><p class="detalle">La validación usa las mismas frases que el entrenamiento, así que un 99 % aquí no es la nota final. Para eso está evaluar().</p>`;
+    }</tbody></table><p class="detalle">${t("lora.nll_ece")}</p><p class="detalle">${t("lora.validacion_nota")}</p>`;
   }
   if (e.fin) {
     html += e.fin.exportado
-      ? `<p><span class="sello">EXPORTADO en ${escapar(e.fin.exportado)} · mejor época ${e.fin.mejor_epoca}</span></p>`
-      : '<p><span class="sello alerta">NINGUNA ÉPOCA MEJORÓ: no se exporta nada</span></p>';
-    html += `<p class="detalle">${num(e.fin.minutos, 1)} min${e.fin.memoria_gpu_mb ? ` · memoria de GPU máxima ${e.fin.memoria_gpu_mb} MB` : ""}. `
-      + "Siguiente paso: calibrarlo con frases que no ha visto.</p>";
+      ? `<p><span class="sello">${t("lora.exportado", { ruta: escapar(e.fin.exportado), epoca: e.fin.mejor_epoca })}</span></p>`
+      : `<p><span class="sello alerta">${t("lora.nada_mejoro")}</span></p>`;
+    html += `<p class="detalle">${num(e.fin.minutos, 1)} min${e.fin.memoria_gpu_mb ? t("lora.memoria", { mb: e.fin.memoria_gpu_mb }) : ""}. `
+      + `${t("lora.siguiente")}</p>`;
   }
   return html;
 }
 
 function pintarCalibrar(r) {
-  return tablaMetricas(r.antes, "prueba SIN calibrar") + tablaMetricas(r.despues, "prueba CALIBRADA")
-    + `<p class="detalle">temperaturas (choice, score, noul): ${r.temperaturas.map((t) => num(t, 2)).join(" · ")}`
-    + ` · guardado en ${escapar(r.salida)}. Los aciertos no cambian; lo que debe bajar es el ECE.</p>`;
+  return tablaMetricas(r.antes, t("calibrar.sin")) + tablaMetricas(r.despues, t("calibrar.con"))
+    + `<p class="detalle">${t("calibrar.temperaturas", {
+      t: r.temperaturas.map((x) => num(x, 2)).join(" · "), ruta: escapar(r.salida),
+    })}</p>`;
 }
 
 function pintarEvaluar(r) {
-  const articulo = r.articulo.map((f) => `<tr><td class="${f.ok ? "" : "distinta"}">${f.ok ? "ok" : "MAL"}</td>
+  const articulo = r.articulo.map((f) => `<tr><td class="${f.ok ? "" : "distinta"}">${f.ok ? "ok" : t("evaluar.mal")}</td>
     <td>${escapar(f.variante)}</td><td>${escapar(f.pregunta)}</td><td>${escapar(f.dice)}</td><td>${pct(f.seguridad)}</td>
-    <td>${f.ok ? "" : escapar(`esperado: ${f.esperado}`)}</td></tr>`).join("");
+    <td>${f.ok ? "" : escapar(t("evaluar.esperado", { valor: f.esperado }))}</td></tr>`).join("");
   const aciertos = r.articulo.filter((f) => f.ok).length;
   const o = r.orden;
-  return tablaMetricas(r.metricas, "prueba (frases que no se usan al entrenar)")
-    + `<section class="respuesta"><div class="titular"><span>ejemplos del artículo</span><span class="pista">${aciertos} de ${r.articulo.length}</span></div>
+  return tablaMetricas(r.metricas, t("evaluar.prueba"))
+    + `<section class="respuesta"><div class="titular"><span>${t("evaluar.articulo")}</span><span class="pista">${t("evaluar.de", { n: aciertos, total: r.articulo.length })}</span></div>
       <table class="tabla"><tbody>${articulo}</tbody></table></section>`
-    + `<p><span class="sello ${o.proporcion > 0.2 ? "alerta" : ""}">SESGO DE ORDEN: cambia en ${o.cambian} de ${o.preguntas} (${porcentaje(o.proporcion)}) al invertir las opciones</span></p>`;
+    + `<p><span class="sello ${o.proporcion > 0.2 ? "alerta" : ""}">${t("evaluar.sesgo", { cambian: o.cambian, preguntas: o.preguntas, p: porcentaje(o.proporcion) })}</span></p>`;
 }
 
 function pintarEntreno(e) {
+  entreno.ultimo = e;
   const enCurso = e.estado === "en_curso";
   for (const id of ["lanzar-calibrar", "lanzar-lora", "lanzar-evaluar"]) $(id).disabled = enCurso;
   $("cancelar-entreno").hidden = !enCurso;
   if (e.estado === "nada") return;
 
   const o = e.orden;
-  const args = o.tipo === "evaluar" ? `${o.modelo}${o.calibrado ? ", calibrado" : ""}` : o.modelo;
-  $("entreno-titulo").textContent = `PROGRESO · ${NOMBRE_TRABAJO[o.tipo]}(${args})`;
+  const args = o.tipo === "evaluar" ? `${o.modelo}${o.calibrado ? t("progreso.calibrado") : ""}` : o.modelo;
+  $("entreno-titulo").textContent = t("progreso.de", { trabajo: t(`trabajo.${o.tipo}`), args });
   const segundos = e.lanzado ? Math.max(0, Math.round(Date.now() / 1000 - e.lanzado)) : null;
-  $("entreno-meta").textContent = enCurso && segundos != null ? `${Math.floor(segundos / 60)} min ${segundos % 60} s` : e.id;
+  $("entreno-meta").textContent = enCurso && segundos != null
+    ? t("progreso.minutos", { m: Math.floor(segundos / 60), s: segundos % 60 }) : e.id;
 
-  const [texto, clase] = SELLOS[e.estado] || [e.estado.toUpperCase(), ""];
-  let html = `<p><span class="sello ${clase}">${texto}</span>`;
-  if (enCurso && e.fase) html += ` <span class="spinner" aria-hidden="true"></span> ${escapar(e.fase)}`;
+  const texto = e.estado in SELLOS ? t(`sello.${e.estado}`) : e.estado.toUpperCase();
+  let html = `<p><span class="sello ${SELLOS[e.estado] ?? ""}">${texto}</span>`;
+  const fase = textoDe("fase", e.fase_clave?.clave, e.fase_clave?.params, e.fase);
+  if (enCurso && fase) html += ` <span class="spinner" aria-hidden="true"></span> ${escapar(fase)}`;
   html += "</p>";
-  if (enCurso && e.avance) html += barra(e.avance.etapa, e.avance.hechas, e.avance.total);
+  if (enCurso && e.avance) {
+    const a = e.avance;
+    html += barra(textoDe("etapa", a.clave, a.params, a.etapa), a.hechas, a.total);
+  }
   if (o.tipo === "lora") html += pintarLora(e);
   if (e.resultado && o.tipo === "calibrar") html += pintarCalibrar(e.resultado);
   if (e.resultado && o.tipo === "evaluar") html += pintarEvaluar(e.resultado);
   if (e.registro) {
-    html += `<details class="registro" ${e.estado === "error" ? "open" : ""}><summary>registro</summary><pre>${escapar(e.registro)}</pre></details>`;
+    html += `<details class="registro" ${e.estado === "error" ? "open" : ""}><summary>${t("registro")}</summary><pre>${escapar(e.registro)}</pre></details>`;
   }
   $("entreno").innerHTML = html;
 }
@@ -844,7 +881,7 @@ $("alternar-json").addEventListener("click", () => {
   const editando = $("preguntas").hidden;
   $("preguntas").hidden = !editando;
   $("preguntas-vista").hidden = editando;
-  $("alternar-json").textContent = editando ? "[ver resumen]" : "[editar JSON]";
+  $("alternar-json").textContent = t(editando ? "preguntas.resumen" : "preguntas.editar");
   if (!editando) pintarPreguntas();
 });
 
@@ -855,13 +892,54 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) ejecutar("evaluar");
 });
 
+// Cambio de idioma en caliente: textos fijos, lo pintado desde JS y los ejemplos fijos, que se
+// vuelven a pedir en el nuevo idioma (las pruebas propias se quedan como están).
+async function cambiarIdioma(nuevo) {
+  if (nuevo === idioma) return;
+  fijarIdioma(nuevo);
+  pintarModo();
+  $("alternar-json").textContent = t($("preguntas").hidden ? "preguntas.editar" : "preguntas.resumen");
+  reiniciarBorrado();
+  if (ui.estadoCerebro) {
+    pintarArranque(ui.estadoCerebro);
+    pintarCabecera(ui.estadoCerebro);
+  }
+  if (entreno.ultimo) pintarEntreno(entreno.ultimo);
+  if (!$("vista-entreno").hidden) cargarCerebros();
+
+  const actual = ui.actual;
+  try {
+    ui.ejemplos = await api("/api/examples");
+  } catch (e) {
+    avisar(t("aviso.sin_situaciones", { error: e.message }), true);
+    return;
+  }
+  if (!actual) {
+    pintarLista();
+  } else if (actual.nuevo) {
+    seleccionar(plantilla());
+  } else if (actual.propio) {
+    ui.actual = ui.ejemplos.find((e) => e.propio && e.id === actual.id) || actual;
+    pintarLista();
+    pintarModo();
+    pintarPreguntas();
+    if (ui.repintar) ui.repintar();
+  } else {
+    seleccionar(ui.ejemplos.find((e) => !e.propio && e.id === actual.id) || ui.ejemplos[0]);
+  }
+}
+
+document.querySelectorAll("[data-idioma]").forEach((b) => b.addEventListener("click", () => cambiarIdioma(b.dataset.idioma)));
+
 (async () => {
+  aplicarTextos();
+  $("alternar-json").textContent = t("preguntas.editar");
   vigilarCerebro();
   consultarEntreno();
   try {
     ui.ejemplos = await api("/api/examples");
     if (ui.ejemplos.length) seleccionar(ui.ejemplos[0]);
   } catch (e) {
-    avisar(`No se pudieron cargar las situaciones: ${e.message}`, true);
+    avisar(t("aviso.sin_situaciones", { error: e.message }), true);
   }
 })();

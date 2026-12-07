@@ -18,53 +18,59 @@
         <div class="barra"><i id="barra-arranque"></i></div>
         <span id="porcentaje">0%</span>
       </div>
-      <p class="reloj"><span class="spinner" aria-hidden="true"></span> Tiempo: <span id="segundos">0</span> s</p>
+      <p class="reloj"><span class="spinner" aria-hidden="true"></span> <span data-i18n="arranque.tiempo">Tiempo:</span> <span id="segundos">0</span> s</p>
       <div id="fallo" class="caja alerta" hidden></div>
     </div>
   </section>
 
   <header class="cabecera">
     <div class="marca">
-      <span class="marca-nombre">TERMINAL DEL REFUGIO</span>
-      <span class="marca-sub">central eléctrica · sector C-3 · Z-DAY +21</span>
+      <span class="marca-nombre" data-i18n="marca.nombre">TERMINAL DEL REFUGIO</span>
+      <span class="marca-sub" data-i18n="marca.sub">central eléctrica · sector C-3 · Z-DAY +21</span>
     </div>
-    <div id="estado-cerebro" class="estado-cerebro">CEREBRO: ···</div>
+    <div class="cabecera-derecha">
+      <div id="estado-cerebro" class="estado-cerebro">CEREBRO: ···</div>
+      <div class="idiomas" role="group" data-i18n-attr="aria-label: idioma.cambiar">
+        <button type="button" class="enlace" data-idioma="es" lang="es">ES</button>
+        <button type="button" class="enlace" data-idioma="en" lang="en">EN</button>
+      </div>
+    </div>
   </header>
 
   <main class="principal">
-    <nav class="menu caja" aria-label="Situaciones">
-      <h2>SITUACIONES</h2>
+    <nav class="menu caja" data-i18n-attr="aria-label: menu.situaciones">
+      <h2 data-i18n="menu.situaciones">SITUACIONES</h2>
       <ol id="lista-ejemplos" class="lista-ejemplos"></ol>
-      <h2 class="titulo-propias">MIS PRUEBAS</h2>
+      <h2 class="titulo-propias" data-i18n="menu.mis_pruebas">MIS PRUEBAS</h2>
       <ol id="lista-propias" class="lista-ejemplos propias"></ol>
-      <p id="sin-propias" class="pie-menu">Aún no has guardado ninguna.</p>
-      <button id="nueva" class="enlace nueva" type="button">+ nuevaPrueba()</button>
-      <h2 class="titulo-entreno">ENTRENAMIENTO</h2>
-      <button id="abrir-entreno" class="enlace entrenar" type="button" aria-current="false">&gt; entrenar()</button>
-      <p class="pie-menu">Laya · modelo de decisión<br>sin conexión desde el arranque</p>
+      <p id="sin-propias" class="pie-menu" data-i18n="menu.sin_propias">Aún no has guardado ninguna.</p>
+      <button id="nueva" class="enlace nueva" type="button" data-i18n="menu.nueva">+ nuevaPrueba()</button>
+      <h2 class="titulo-entreno" data-i18n="menu.entrenamiento">ENTRENAMIENTO</h2>
+      <button id="abrir-entreno" class="enlace entrenar" type="button" aria-current="false" data-i18n="menu.entrenar">&gt; entrenar()</button>
+      <p class="pie-menu" data-i18n="menu.pie">Laya · modelo de decisión<br>sin conexión desde el arranque</p>
     </nav>
 
     <section id="vista-pruebas" class="trabajo">
       <article id="caja-ejemplo" class="caja">
         <div class="cabecera-caja">
           <h2 id="titulo-ejemplo">···</h2>
-          <span id="marca-propia" class="marca-propia" hidden>prueba propia</span>
+          <span id="marca-propia" class="marca-propia" hidden data-i18n="prueba.propia">prueba propia</span>
         </div>
         <p id="resumen-ejemplo" class="resumen"></p>
         <div id="variantes" class="variantes" hidden></div>
         <div class="gestion">
-          <button id="guardar" class="enlace" type="button" hidden>[guardar()]</button>
-          <button id="guardar-como" class="enlace" type="button">[guardarComo()]</button>
-          <button id="borrar" class="enlace peligro" type="button" hidden>[borrar()]</button>
+          <button id="guardar" class="enlace" type="button" hidden data-i18n="boton.guardar">[guardar()]</button>
+          <button id="guardar-como" class="enlace" type="button" data-i18n="boton.guardar_como">[guardarComo()]</button>
+          <button id="borrar" class="enlace peligro" type="button" hidden data-i18n="boton.borrar">[borrar()]</button>
         </div>
         <form id="form-guardar" class="form-guardar" hidden>
-          <label for="campo-titulo">nombre</label>
+          <label for="campo-titulo" data-i18n="form.nombre">nombre</label>
           <input id="campo-titulo" maxlength="80" required autocomplete="off">
-          <label for="campo-resumen">descripción</label>
+          <label for="campo-resumen" data-i18n="form.descripcion">descripción</label>
           <textarea id="campo-resumen" maxlength="600" rows="2"></textarea>
           <div class="acciones">
-            <button class="boton" type="submit">guardar()</button>
-            <button id="cancelar" class="enlace" type="button">[cancelar]</button>
+            <button class="boton" type="submit" data-i18n="form.guardar">guardar()</button>
+            <button id="cancelar" class="enlace" type="button" data-i18n="form.cancelar">[cancelar]</button>
           </div>
         </form>
       </article>
@@ -72,36 +78,36 @@
       <div class="columnas">
         <article class="caja">
           <div class="cabecera-caja">
-            <h3 id="etiqueta-estado">ESTADO</h3>
-            <span class="pista">lo que se percibe · texto o JSON</span>
-            <label class="interruptor"><input type="checkbox" id="modo-horda"> horda</label>
+            <h3 id="etiqueta-estado" data-i18n="estado">ESTADO</h3>
+            <span class="pista" data-i18n="estado.pista">lo que se percibe · texto o JSON</span>
+            <label class="interruptor"><input type="checkbox" id="modo-horda"> <span data-i18n="modo.horda">horda</span></label>
           </div>
           <textarea id="estado" spellcheck="false" aria-labelledby="etiqueta-estado"></textarea>
         </article>
 
         <article class="caja">
           <div class="cabecera-caja">
-            <h3>PREGUNTAS</h3>
-            <button id="alternar-json" class="enlace" type="button">[editar JSON]</button>
+            <h3 data-i18n="preguntas">PREGUNTAS</h3>
+            <button id="alternar-json" class="enlace" type="button" data-i18n="preguntas.editar">[editar JSON]</button>
           </div>
           <div id="preguntas-vista" class="preguntas-vista"></div>
-          <textarea id="preguntas" spellcheck="false" hidden aria-label="Preguntas en JSON"></textarea>
+          <textarea id="preguntas" spellcheck="false" hidden data-i18n-attr="aria-label: preguntas.json"></textarea>
         </article>
       </div>
 
       <div class="acciones">
-        <button id="evaluar" class="boton" type="button" disabled>evaluar()</button>
-        <button id="barajar" class="boton" type="button" disabled>barajarOpciones()</button>
+        <button id="evaluar" class="boton" type="button" disabled data-i18n="boton.evaluar">evaluar()</button>
+        <button id="barajar" class="boton" type="button" disabled data-i18n="boton.barajar">barajarOpciones()</button>
         <span id="aviso" class="aviso" role="status"></span>
       </div>
 
       <article class="caja salida">
         <div class="cabecera-caja">
-          <h3>DECISIÓN</h3>
+          <h3 data-i18n="decision">DECISIÓN</h3>
           <span id="meta" class="pista"></span>
         </div>
         <div id="resultados" class="resultados">
-          <p class="vacio">&gt; esperando órdenes_</p>
+          <p class="vacio" data-i18n="esperando">&gt; esperando órdenes_</p>
         </div>
       </article>
     </section>
@@ -110,57 +116,58 @@
     <section id="vista-entreno" class="trabajo" hidden>
       <article class="caja">
         <div class="cabecera-caja">
-          <h2>CEREBRO ACTIVO</h2>
+          <h2 data-i18n="cerebro.activo">CEREBRO ACTIVO</h2>
           <span id="cerebro-activo" class="pista"></span>
         </div>
         <div id="lista-cerebros" class="cerebros"></div>
         <div class="acciones">
-          <label class="interruptor"><input type="checkbox" id="cerebro-calibrado"> calibrado</label>
-          <button id="usar-cerebro" class="boton" type="button">usarCerebro()</button>
+          <label class="interruptor"><input type="checkbox" id="cerebro-calibrado"> <span data-i18n="cerebro.calibrado">calibrado</span></label>
+          <button id="usar-cerebro" class="boton" type="button" data-i18n="boton.usar_cerebro">usarCerebro()</button>
           <span id="aviso-cerebro" class="aviso" role="status"></span>
         </div>
       </article>
 
       <div class="columnas tres">
         <article class="caja lanzador">
-          <h3>CALIBRAR</h3>
-          <p class="pista">Ajusta las temperaturas. No cambia ninguna respuesta, solo lo seguro que dice estar.</p>
-          <label>cerebro <select id="cal-cerebro"></select></label>
-          <label>dispositivo <select id="cal-disp"><option>auto</option><option>cpu</option><option>cuda</option></select></label>
-          <button id="lanzar-calibrar" class="boton" type="button">calibrar()</button>
+          <h3 data-i18n="calibrar">CALIBRAR</h3>
+          <p class="pista" data-i18n="calibrar.pista">Ajusta las temperaturas. No cambia ninguna respuesta, solo lo seguro que dice estar.</p>
+          <label><span data-i18n="campo.cerebro">cerebro</span> <select id="cal-cerebro"></select></label>
+          <label><span data-i18n="campo.dispositivo">dispositivo</span> <select id="cal-disp"><option>auto</option><option>cpu</option><option>cuda</option></select></label>
+          <button id="lanzar-calibrar" class="boton" type="button" data-i18n="boton.calibrar">calibrar()</button>
         </article>
         <article class="caja lanzador">
-          <h3>LORA</h3>
-          <p class="pista">Entrena unas matrices pequeñas al lado del modelo congelado.</p>
-          <label>nombre <input id="lora-nombre" value="lora-refugio" maxlength="40" autocomplete="off" spellcheck="false"></label>
-          <label>épocas <input id="lora-epocas" type="number" min="1" max="10" value="3"></label>
-          <label>rango <select id="lora-rango"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label>
-          <label>casos <input id="lora-casos" type="number" min="10" placeholder="todos"></label>
-          <label class="interruptor"><input type="checkbox" id="lora-barajar" checked> barajar opciones</label>
-          <label>dispositivo <select id="lora-disp"><option>auto</option><option>cpu</option><option>cuda</option></select></label>
-          <button id="lanzar-lora" class="boton" type="button">entrenarLoRA()</button>
+          <h3 data-i18n="lora">LORA</h3>
+          <p class="pista" data-i18n="lora.pista">Entrena unas matrices pequeñas al lado del modelo congelado.</p>
+          <label><span data-i18n="campo.nombre">nombre</span> <input id="lora-nombre" value="lora-refugio" maxlength="40" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="campo.epocas">épocas</span> <input id="lora-epocas" type="number" min="1" max="10" value="3"></label>
+          <label><span data-i18n="campo.rango">rango</span> <select id="lora-rango"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label>
+          <label><span data-i18n="campo.casos">casos</span> <input id="lora-casos" type="number" min="10" placeholder="todos" data-i18n-attr="placeholder: campo.todos"></label>
+          <label class="interruptor"><input type="checkbox" id="lora-barajar" checked> <span data-i18n="campo.barajar">barajar opciones</span></label>
+          <label><span data-i18n="campo.dispositivo">dispositivo</span> <select id="lora-disp"><option>auto</option><option>cpu</option><option>cuda</option></select></label>
+          <button id="lanzar-lora" class="boton" type="button" data-i18n="boton.lora">entrenarLoRA()</button>
         </article>
         <article class="caja lanzador">
-          <h3>EVALUAR</h3>
-          <p class="pista">Aciertos, ECE, ejemplos del artículo y sesgo de orden, con frases no vistas.</p>
-          <label>cerebro <select id="eval-cerebro"></select></label>
-          <label class="interruptor"><input type="checkbox" id="eval-calibrado" checked> calibrado</label>
-          <label>dispositivo <select id="eval-disp"><option>auto</option><option>cpu</option><option>cuda</option></select></label>
-          <button id="lanzar-evaluar" class="boton" type="button">evaluar()</button>
+          <h3 data-i18n="evaluar">EVALUAR</h3>
+          <p class="pista" data-i18n="evaluar.pista">Aciertos, ECE, ejemplos del artículo y sesgo de orden, con frases no vistas.</p>
+          <label><span data-i18n="campo.cerebro">cerebro</span> <select id="eval-cerebro"></select></label>
+          <label class="interruptor"><input type="checkbox" id="eval-calibrado" checked> <span data-i18n="cerebro.calibrado">calibrado</span></label>
+          <label><span data-i18n="campo.dispositivo">dispositivo</span> <select id="eval-disp"><option>auto</option><option>cpu</option><option>cuda</option></select></label>
+          <button id="lanzar-evaluar" class="boton" type="button" data-i18n="boton.evaluar">evaluar()</button>
         </article>
       </div>
 
       <article class="caja salida">
         <div class="cabecera-caja">
-          <h3 id="entreno-titulo">PROGRESO</h3>
+          <h3 id="entreno-titulo" data-i18n="progreso">PROGRESO</h3>
           <span id="entreno-meta" class="pista"></span>
-          <button id="cancelar-entreno" class="enlace peligro" type="button" hidden>[cancelar()]</button>
+          <button id="cancelar-entreno" class="enlace peligro" type="button" hidden data-i18n="boton.cancelar">[cancelar()]</button>
         </div>
-        <div id="entreno" class="resultados"><p class="vacio">&gt; ningún entrenamiento todavía_</p></div>
+        <div id="entreno" class="resultados"><p class="vacio" data-i18n="progreso.nada">&gt; ningún entrenamiento todavía_</p></div>
       </article>
     </section>
   </main>
 </div>
+<script src="/static/i18n.js"></script>
 <script src="/static/terminal.js"></script>
 </body>
 </html>

@@ -16,6 +16,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from app.i18n import t
+
 from . import comun
 from .progreso import Progreso
 
@@ -70,14 +72,14 @@ def casos_articulo(agente, casos: List[Dict[str, Any]], calibracion: Optional[Di
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--modelo", help="carpeta de un checkpoint local; por defecto, el de Hugging Face")
+    p = argparse.ArgumentParser(description=t("evaluar.descripcion"))
+    p.add_argument("--modelo", help=t("cli.modelo"))
     p.add_argument("--checkpoint", default="multilingual", choices=["multilingual", "english"])
-    p.add_argument("--calibracion", type=Path, help="JSON que escribe calibrar.py")
+    p.add_argument("--calibracion", type=Path, help=t("evaluar.calibracion"))
     p.add_argument("--dispositivo", default="cpu")
     p.add_argument("--prueba", type=Path, default=comun.DATOS / "prueba.jsonl")
     p.add_argument("--articulo", type=Path, default=comun.DATOS / "articulo.jsonl")
-    p.add_argument("--progreso", type=Path, help="fichero JSONL de eventos para la terminal web")
+    p.add_argument("--progreso", type=Path, help=t("cli.progreso"))
     a = p.parse_args()
     progreso = Progreso(a.progreso)
 
@@ -89,25 +91,25 @@ def main() -> None:
     t0 = time.time()
     nombre = Path(a.modelo).name if a.modelo else a.checkpoint
     progreso("inicio", script="evaluar", modelo=nombre, calibrado=bool(calibracion))
-    progreso("fase", texto="cargando el modelo")
+    progreso.fase("cargando_modelo")
     agente = comun.cargar_agente(a.modelo, a.checkpoint, a.dispositivo)
-    print(f"Modelo: {a.modelo or a.checkpoint} | calibración: {a.calibracion or 'ninguna (T = 1)'} | {agente.device}\n")
-    progreso("fase", texto=f"modelo cargado en {agente.device}", dispositivo=str(agente.device))
+    print(t("evaluar.cabecera", modelo=a.modelo or a.checkpoint,
+            calibracion=a.calibracion or t("evaluar.sin_calibracion"), dispositivo=agente.device))
+    progreso.fase("modelo_cargado", dispositivo=str(agente.device))
 
     prueba = comun.leer_jsonl(a.prueba)
-    metricas = comun.metricas(comun.logits_crudos(agente, prueba, avance=progreso.avance("situaciones de prueba")),
+    metricas = comun.metricas(comun.logits_crudos(agente, prueba, avance=progreso.avance("prueba")),
                               calibracion)
-    print(comun.tabla(f"Prueba ({a.prueba.name}, frases que no se usan al entrenar)", metricas))
+    print(comun.tabla(t("evaluar.prueba", fichero=a.prueba.name), metricas))
 
     articulo = casos_articulo(agente, comun.leer_jsonl(a.articulo), calibracion)
-    print(f"\nEjemplos del artículo ({a.articulo.name}):")
+    print(t("evaluar.articulo", fichero=a.articulo.name))
     for f in articulo:
-        print(f"  {'ok ' if f['ok'] else 'MAL'} {f['variante']:<22}{f['pregunta']:<14}{f['dice']:<12}"
-              f"{f['seguridad']:>6.0%}" + ("" if f["ok"] else f"   (esperado: {f['esperado']})"))
+        print(f"  {'ok ' if f['ok'] else t('evaluar.mal')} {f['variante']:<22}{f['pregunta']:<14}{f['dice']:<12}"
+              f"{f['seguridad']:>6.0%}" + ("" if f["ok"] else t("evaluar.esperado", esperado=f["esperado"])))
 
-    orden = sesgo_de_orden(agente, prueba, avance=progreso.avance("opciones en orden inverso"))
-    print(f"\nSesgo de orden: al invertir las opciones cambia la respuesta en {orden['cambian']} de "
-          f"{orden['preguntas']} preguntas choice ({orden['proporcion']:.1%}). La calibración no lo arregla.")
+    orden = sesgo_de_orden(agente, prueba, avance=progreso.avance("orden_inverso"))
+    print(t("evaluar.sesgo", **orden))
     print(f"\n({time.time() - t0:.0f} s)")
     progreso("resultado", metricas=metricas, articulo=articulo, orden=orden)
     progreso("fin", segundos=round(time.time() - t0))

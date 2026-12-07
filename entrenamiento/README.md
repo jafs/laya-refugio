@@ -1,5 +1,7 @@
 # Entrenar al cerebro del refugio
 
+**Español** · [English](README.en.md)
+
 Laya sale de fábrica como una base que hay que especializar. Aquí hay dos formas de hacerlo, de menos a más:
 
 1. **Calibrar.** No toca el modelo: ajusta las temperaturas con las que Laya convierte sus puntuaciones en probabilidades. Las respuestas siguen siendo las mismas, pero un 90 % pasa a significar «acierta nueve de cada diez». Va bien en CPU, en pocos minutos.
@@ -10,6 +12,8 @@ Laya sale de fábrica como una base que hay que especializar. Aquí hay dos form
 Todo lo de abajo se puede hacer también desde la terminal: en el menú, `> entrenar()`. Ahí se elige el cerebro que responde (el original o cualquiera de `modelos/`, con o sin calibrar) sin reiniciar el servidor, y se lanzan `calibrar()`, `entrenarLoRA()` y `evaluar()` viendo el progreso: lotes, curva de pérdida, validación por época y, al final, las tablas de resultados.
 
 Cada trabajo corre en un proceso aparte (si se queda sin memoria, la terminal sigue viva) y deja su rastro en `entrenos/`: la orden, los eventos (`progreso.jsonl`) y la salida del script. Solo hay un trabajo a la vez. Ojo con la memoria de la GPU: el servidor tiene su cerebro cargado mientras se entrena, y en una tarjeta de 6 GB caben los dos, pero con poco margen.
+
+La salida del script (el panel «registro») sale en el idioma que tenía la terminal al lanzar el trabajo. Las fases y las tablas se pintan en el idioma actual.
 
 ## Datos
 
@@ -66,3 +70,4 @@ En `modelos/lora-refugio/` queda un checkpoint completo de Laya (se carga con `l
 
 - Los datos son sintéticos: si la LoRA saca un 99 %, lo que ha aprendido son mis reglas, no el apocalipsis. La prueba usa otras frases para que al menos no sea memoria pura.
 - `comun.py` usa métodos privados de `laya.Agent` (`_encode_state` y compañía), probados con laya 0.3.20.
+- Los scripts escriben en español o en inglés según `LAYA_IDIOMA` o, si no está, el idioma del sistema (`LANG`).

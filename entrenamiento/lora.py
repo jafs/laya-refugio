@@ -32,6 +32,8 @@ from typing import Dict, Iterable, List
 import torch
 from torch import nn
 
+from app.i18n import t
+
 from . import comun
 from .progreso import Progreso
 
@@ -121,26 +123,25 @@ def exportar(agente, origen: str, destino: Path, info: Dict, fusionadas: Iterabl
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description=t("lora.descripcion"))
     p.add_argument("--checkpoint", default="multilingual", choices=["multilingual", "english"])
-    p.add_argument("--dispositivo", default="auto", help="auto (cuda si hay), cuda, cpu...")
+    p.add_argument("--dispositivo", default="auto", help=t("lora.dispositivo"))
     p.add_argument("--datos", type=Path, default=comun.DATOS / "entrenamiento.jsonl")
     p.add_argument("--validacion", type=Path, default=comun.DATOS / "validacion.jsonl")
-    p.add_argument("--nombre", default="lora-refugio", help="carpeta de salida dentro de modelos/")
-    p.add_argument("--rango", type=int, default=8, help="r: anchura de las matrices A y B")
+    p.add_argument("--nombre", default="lora-refugio", help=t("lora.nombre"))
+    p.add_argument("--rango", type=int, default=8, help=t("lora.rango"))
     p.add_argument("--alpha", type=float, default=16.0)
     p.add_argument("--dropout", type=float, default=0.05)
-    p.add_argument("--objetivos", default=",".join(OBJETIVOS), help="capas lineales a envolver")
+    p.add_argument("--objetivos", default=",".join(OBJETIVOS), help=t("lora.objetivos"))
     p.add_argument("--epocas", type=int, default=3)
-    p.add_argument("--lote", type=int, default=8, help="filas (pregunta + estado) por pasada")
-    p.add_argument("--acumulacion", type=int, default=2, help="pasadas por paso del optimizador")
+    p.add_argument("--lote", type=int, default=8, help=t("lora.lote"))
+    p.add_argument("--acumulacion", type=int, default=2, help=t("lora.acumulacion"))
     p.add_argument("--lr", type=float, default=2e-4)
-    p.add_argument("--sin-barajar", action="store_true", help="no barajar las opciones al entrenar")
-    p.add_argument("--checkpointing", action="store_true",
-                   help="gradient checkpointing en el encoder: menos memoria, algo más lento")
-    p.add_argument("--max-casos", type=int, help="usar solo los primeros N casos (para ensayos)")
+    p.add_argument("--sin-barajar", action="store_true", help=t("lora.sin_barajar"))
+    p.add_argument("--checkpointing", action="store_true", help=t("lora.checkpointing"))
+    p.add_argument("--max-casos", type=int, help=t("lora.max_casos"))
     p.add_argument("--semilla", type=int, default=1)
-    p.add_argument("--progreso", type=Path, help="fichero JSONL de eventos para la terminal web")
+    p.add_argument("--progreso", type=Path, help=t("cli.progreso"))
     a = p.parse_args()
     progreso = Progreso(a.progreso)
     progreso("inicio", script="lora", modelo=a.nombre, epocas=a.epocas, rango=a.rango,
@@ -155,27 +156,27 @@ def main() -> None:
     casos = comun.leer_jsonl(a.datos)[:a.max_casos]
     validacion = comun.leer_jsonl(a.validacion)[:a.max_casos]
 
-    progreso("fase", texto="cargando el modelo")
+    progreso.fase("cargando_modelo")
     origen = comun.ruta_checkpoint(a.checkpoint)
     agente = comun.cargar_agente(origen, dispositivo=dispositivo)
     modelo = agente.model
     modelo.requires_grad_(False)
     envueltas = inyectar(modelo, a.objetivos.split(","), a.rango, a.alpha, a.dropout)
     if not envueltas:
-        raise SystemExit(f"Ninguna capa coincide con {a.objetivos}")
+        raise SystemExit(t("lora.ninguna_capa", objetivos=a.objetivos))
     if a.checkpointing:
         modelo.encoder.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     n_total = sum(p.numel() for p in modelo.parameters())
     n_lora = sum(p.numel() for p in modelo.parameters() if p.requires_grad)
-    print(f"Dispositivo: {agente.device} | capas con LoRA: {len(envueltas)} | "
-          f"parámetros entrenables: {n_lora / 1e6:.2f} M de {n_total / 1e6:.0f} M ({n_lora / n_total:.1%})")
+    print(t("lora.cabecera", dispositivo=agente.device, capas=len(envueltas), entrenables=n_lora / 1e6,
+            total=n_total / 1e6, proporcion=n_lora / n_total))
     progreso("modelo", dispositivo=str(agente.device), capas=len(envueltas), entrenables=n_lora,
              total=n_total, casos=len(casos))
 
-    progreso("fase", texto="validación antes de entrenar")
+    progreso.fase("validacion_inicial")
     base = comun.metricas(comun.logits_crudos(agente, validacion,
-                                              avance=progreso.avance("validación inicial")))["total"]
-    print(f"Validación antes de entrenar: aciertos {base['aciertos']:.1%}, NLL {base['nll']:.3f}")
+                                              avance=progreso.avance("validacion_inicial")))["total"]
+    print(t("lora.validacion_inicial", **base))
     progreso("validacion_inicial", **base)
 
     from laya.common import collate_items
@@ -200,7 +201,7 @@ def main() -> None:
         suma, t0 = 0.0, time.time()
         optimizador.zero_grad(set_to_none=True)
         lotes = range(0, len(filas), a.lote)
-        progreso("fase", texto=f"entrenando: época {epoca} de {a.epocas}")
+        progreso.fase("entrenando", epoca=epoca, epocas=a.epocas)
         for i, inicio in enumerate(lotes, 1):
             b = collate_items([filas[inicio:inicio + a.lote]], agente.tok.pad_token_id)
             logits, _ = modelo(*(b[c].to(agente.device) for c in
@@ -219,30 +220,29 @@ def main() -> None:
             progreso("lote", epoca=epoca, lote=i, lotes=len(lotes), perdida=round(perdida.item(), 5),
                      media=round(suma / i, 5), s_lote=round((time.time() - t0) / i, 3))
             if i % 25 == 0 or i == len(lotes):
-                print(f"  época {epoca} | lote {i}/{len(lotes)} | pérdida {suma / i:.4f} | "
-                      f"{(time.time() - t0) / i:.2f} s/lote", flush=True)
+                print(t("lora.lote_linea", epoca=epoca, lote=i, lotes=len(lotes), perdida=suma / i,
+                        s=(time.time() - t0) / i), flush=True)
 
-        progreso("fase", texto=f"validando la época {epoca}")
+        progreso.fase("validando", epoca=epoca)
         val = comun.metricas(comun.logits_crudos(agente, validacion,
-                                                 avance=progreso.avance(f"validación de la época {epoca}")))["total"]
+                                                 avance=progreso.avance("validacion_epoca", epoca=epoca)))["total"]
         historial.append({"epoca": epoca, "perdida": round(suma / len(lotes), 4), **val})
         progreso("epoca", **historial[-1], segundos=round(time.time() - t0))
-        print(f"Época {epoca}: validación aciertos {val['aciertos']:.1%}, NLL {val['nll']:.3f}, "
-              f"ECE {val['ece']:.3f} ({time.time() - t0:.0f} s)")
+        print(t("lora.epoca", epoca=epoca, s=time.time() - t0, **val))
         if val["nll"] < mejor["nll"]:
             mejor = {"nll": val["nll"], "epoca": epoca, "pesos": entrenables(modelo), "aciertos": val["aciertos"]}
 
     memoria = None
     if agente.device.type == "cuda":
         memoria = round(torch.cuda.max_memory_allocated(agente.device) / 1_048_576)
-        print(f"Memoria de GPU máxima: {memoria} MB")
+        print(t("lora.memoria", mb=memoria))
 
     if mejor["epoca"] == 0:
-        print("Ninguna época mejoró la validación: no se exporta nada.")
+        print(t("lora.nada_mejoro"))
         progreso("fin", exportado=None, memoria_gpu_mb=memoria,
                  minutos=round((time.time() - t_inicio) / 60, 1))
         return
-    progreso("fase", texto="exportando el checkpoint")
+    progreso.fase("exportando")
     modelo.load_state_dict({**modelo.state_dict(), **{k: v.to(agente.device) for k, v in mejor["pesos"].items()}})
     destino = comun.RAIZ / "modelos" / a.nombre
     destino.mkdir(parents=True, exist_ok=True)
@@ -263,8 +263,7 @@ def main() -> None:
     exportar(agente, origen, destino, info, envueltas)
     progreso("fin", exportado=f"modelos/{a.nombre}", mejor_epoca=mejor["epoca"], memoria_gpu_mb=memoria,
              minutos=info["minutos"])
-    print(f"Checkpoint exportado en modelos/{a.nombre} (mejor época: {mejor['epoca']}). "
-          f"Siguiente paso: python -m entrenamiento.calibrar --modelo modelos/{a.nombre}")
+    print(t("lora.exportado", nombre=a.nombre, epoca=mejor["epoca"]))
 
 
 if __name__ == "__main__":

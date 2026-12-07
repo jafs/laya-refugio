@@ -22,6 +22,8 @@ import random
 from pathlib import Path
 from typing import Any, Callable, Dict, List
 
+from app.i18n import t
+
 RAIZ = Path(__file__).resolve().parent.parent
 DATOS = Path(__file__).resolve().parent / "datos"
 
@@ -233,11 +235,11 @@ def escribir(ruta: Path, casos: List[Dict[str, Any]]) -> None:
     with open(ruta, "w", encoding="utf-8", newline="\n") as f:
         for caso in casos:
             f.write(json.dumps(caso, ensure_ascii=False) + "\n")
-    print(f"{ruta.relative_to(RAIZ)}: {len(casos)} situaciones")
+    print(t("generar.situaciones", ruta=ruta.relative_to(RAIZ), n=len(casos)))
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description=t("generar.descripcion"))
     p.add_argument("--entrenamiento", type=int, default=800)
     p.add_argument("--validacion", type=int, default=300)
     p.add_argument("--calibracion", type=int, default=300)

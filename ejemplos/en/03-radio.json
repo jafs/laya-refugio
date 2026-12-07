@@ -1,0 +1,63 @@
+{
+  "titulo": "The shelter radio",
+  "modo": "predict",
+  "etiqueta": "context matters",
+  "resumen": "The radio is failing and transmissions come through badly. With \"...don't open...\" there is not much to go on; but add the previous sentence and everything changes. Compare the variants.",
+  "variantes": [
+    {
+      "nombre": "after a warning",
+      "state": {
+        "previous_segment": "A horde is coming through the north gate!",
+        "current_segment": "...don't open..."
+      }
+    },
+    {
+      "nombre": "after an offer",
+      "state": {
+        "previous_segment": "We have plenty of cans and we want medicine.",
+        "current_segment": "...don't open..."
+      }
+    },
+    {
+      "nombre": "no context",
+      "state": {
+        "previous_segment": "",
+        "current_segment": "...don't open..."
+      }
+    },
+    {
+      "nombre": "mayday",
+      "state": {
+        "previous_segment": "",
+        "current_segment": "This is the sports center shelter, we have three wounded and we are running out of water, we need help."
+      }
+    },
+    {
+      "nombre": "group on the avenue",
+      "state": {
+        "previous_segment": "",
+        "current_segment": "A big group is coming down the avenue towards the bridge, more than fifty."
+      }
+    }
+  ],
+  "state": {
+    "previous_segment": "A horde is coming through the north gate!",
+    "current_segment": "...don't open..."
+  },
+  "questions": {
+    "kind": {
+      "type": "choice",
+      "instructions": "What kind of transmission is the current segment?",
+      "criteria": {
+        "mayday": "someone asks for help or rescue",
+        "horde_warning": "it reports moving zombies or a dangerous area",
+        "trade": "it offers or asks to trade supplies",
+        "noise": "interference or sentences with no useful information"
+      }
+    },
+    "location": {
+      "type": "noul",
+      "instructions": "Does the current segment mention a specific place?"
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "titulo": "Criteria you can see",
+  "modo": "predict",
+  "etiqueta": "vague vs observable",
+  "resumen": "The same question is asked twice: the first one as Julia defined it when she still didn't understand how they behaved, and the second one using the criteria she observed. Look at the confidence of each.",
+  "variantes": [
+    {
+      "nombre": "there is prey",
+      "state": {
+        "noise": "loud metallic bang about 15 meters away, to the left",
+        "smell": "fresh human sweat, strong, coming from the right",
+        "light": "dusk, poor visibility",
+        "prey_distance": "about 8 meters"
+      }
+    },
+    {
+      "nombre": "there is nothing",
+      "state": {
+        "noise": "wind between the cars",
+        "smell": "none",
+        "light": "noon",
+        "prey_distance": "no prey in sight"
+      }
+    }
+  ],
+  "state": {
+    "noise": "loud metallic bang about 15 meters away, to the left",
+    "smell": "fresh human sweat, strong, coming from the right",
+    "light": "dusk, poor visibility",
+    "prey_distance": "about 8 meters"
+  },
+  "questions": {
+    "vague_criteria": {
+      "type": "choice",
+      "instructions": "What does the zombie do next?",
+      "criteria": {
+        "attack": "when it feels like it",
+        "follow": "when it seems fine to it",
+        "ignore": "if it is not in the mood",
+        "wander": "the rest of the time"
+      }
+    },
+    "observable_criteria": {
+      "type": "choice",
+      "instructions": "What does the zombie do next?",
+      "criteria": {
+        "attack": "there is a living human very close and their smell is strong",
+        "follow": "there is a human trail, but far away or unclear",
+        "ignore": "there are only noises or stimuli with no human trail",
+        "wander": "there are no relevant stimuli around it"
+      }
+    }
+  }
+}
