@@ -5,6 +5,11 @@ Set-Location $PSScriptRoot
 
 $TorchVersion = "2.14.0"
 
+# Idioma de los mensajes: $env:LAYA_IDIOMA o el de Windows (español si es español).
+$Idioma = if ($env:LAYA_IDIOMA) { $env:LAYA_IDIOMA } else { (Get-UICulture).TwoLetterISOLanguageName }
+$EnEspanol = $Idioma -like "es*"
+function Msg($es, $en) { if ($EnEspanol) { $es } else { $en } }
+
 # Usa $env:PYTHON si está definido; si no, el primero de py -3, python3 o python que sea 3.10+.
 $Python = $env:PYTHON
 if (-not $Python) {
@@ -17,7 +22,8 @@ if (-not $Python) {
     }
 }
 if (-not $Python) {
-    Write-Error "No se encontró Python 3.10+ (probados: py -3, python3, python). Define `$env:PYTHON."
+    Write-Error (Msg "No se encontró Python 3.10+ (probados: py -3, python3, python). Define `$env:PYTHON." `
+                     "Python 3.10+ not found (tried: py -3, python3, python). Set `$env:PYTHON.")
 }
 
 $partes = $Python.Split(" ")
@@ -33,4 +39,4 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host ""
-Write-Host "Listo. Arranca con: .\run.ps1"
+Write-Host (Msg "Listo. Arranca con: .\run.ps1" "Done. Start it with: .\run.ps1")

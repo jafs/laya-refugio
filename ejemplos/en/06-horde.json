@@ -1,0 +1,60 @@
+{
+  "titulo": "The horde on the bridge",
+  "modo": "horda",
+  "etiqueta": "many states at once",
+  "resumen": "Eight zombies are crossing the bridge. There is a moment when they all receive similar stimuli at the same time, and another when they notice them as they get closer. Check the timing comparison. And study the table: one of them even attacks thin air.",
+  "states": [
+    {
+      "smell": "strong human sweat very close",
+      "noise": "footsteps 3 meters away",
+      "sight": "a silhouette moves behind the car"
+    },
+    {
+      "smell": "none",
+      "noise": "wind between the cars",
+      "sight": "nothing moves"
+    },
+    {
+      "smell": "faint human trail, hours old",
+      "noise": "nothing",
+      "sight": "boot prints in the mud"
+    },
+    {
+      "smell": "fresh blood about 5 meters away",
+      "noise": "someone breathing heavily",
+      "sight": "a wounded survivor tries to hide"
+    },
+    {
+      "smell": "none",
+      "noise": "a can rolls across the asphalt",
+      "sight": "nothing moves"
+    },
+    {
+      "smell": "smoke from a distant bonfire",
+      "noise": "voices in the distance",
+      "sight": "a glow on the hill"
+    },
+    {
+      "smell": "none",
+      "noise": "none",
+      "sight": "the empty bridge"
+    },
+    {
+      "smell": "fresh human sweat",
+      "noise": "an engine starts 20 meters away",
+      "sight": "a car with people inside"
+    }
+  ],
+  "questions": {
+    "action": {
+      "type": "choice",
+      "instructions": "What does the zombie do next, based on what it perceives?",
+      "criteria": {
+        "attack": "there is a living human very close and their smell is strong",
+        "follow": "there is a human trail, but far away or unclear",
+        "ignore": "there are only noises or stimuli with no human trail",
+        "wander": "there are no relevant stimuli around it"
+      }
+    }
+  }
+}

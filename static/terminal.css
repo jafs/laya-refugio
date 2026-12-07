@@ -67,6 +67,9 @@ h3 { font-size: 13px; }
   border: 1px solid var(--linea); border-radius: 4px; padding: 3px 10px; font-size: 12px; color: var(--fosforo);
 }
 .estado-cerebro.error { border-color: var(--alerta); color: var(--alerta); text-shadow: none; }
+.cabecera-derecha { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.idiomas { display: flex; gap: 8px; }
+.idiomas [aria-pressed="true"] { color: var(--fosforo-vivo); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------------------------------------------------------------- disposición */
 .principal {

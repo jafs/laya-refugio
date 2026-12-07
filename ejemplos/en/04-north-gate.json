@@ -1,0 +1,69 @@
+{
+  "titulo": "The north gate",
+  "modo": "predict",
+  "etiqueta": "threshold: machine or human",
+  "resumen": "Someone knocks on the gate. Our infection analyzer must be 90% sure or more to decide on its own; otherwise, whoever is on guard has to go and look. Try the girl with the scratch before trusting the threshold.",
+  "umbral": {
+    "question": "decision",
+    "min": 0.9
+  },
+  "variantes": [
+    {
+      "nombre": "the one with the bandage",
+      "state": {
+        "appearance": "adult woman, torn clothes, limping on her left leg",
+        "wounds": "bandage with dried blood on her right forearm",
+        "behavior": "speaks in full sentences, asks for water, answers to her name",
+        "company": "comes alone"
+      }
+    },
+    {
+      "nombre": "the one with the letter",
+      "state": {
+        "appearance": "young man, tired, big backpack",
+        "wounds": "none visible",
+        "behavior": "speaks normally and brings a letter from the sports center shelter",
+        "company": "comes alone"
+      }
+    },
+    {
+      "nombre": "the one who growls",
+      "state": {
+        "appearance": "older man, grayish skin, glassy eyes",
+        "wounds": "teeth marks on his neck",
+        "behavior": "does not answer, growls and bangs on the gate",
+        "company": "comes alone"
+      }
+    },
+    {
+      "nombre": "the girl with the scratch",
+      "state": {
+        "appearance": "girl about ten years old with her father",
+        "wounds": "fresh scratch on her cheek, she says it was a fence",
+        "behavior": "cries but answers the questions",
+        "company": "her father, unharmed"
+      }
+    }
+  ],
+  "state": {
+    "appearance": "adult woman, torn clothes, limping on her left leg",
+    "wounds": "bandage with dried blood on her right forearm",
+    "behavior": "speaks in full sentences, asks for water, answers to her name",
+    "company": "comes alone"
+  },
+  "questions": {
+    "decision": {
+      "type": "choice",
+      "instructions": "What does the guard do with the person waiting at the gate?",
+      "criteria": {
+        "admit": "healthy person, no suspicious wounds, communicates normally",
+        "quarantine": "person who communicates normally but has unexplained wounds",
+        "reject": "clear signs of infection: does not speak, growls or has visible bites"
+      }
+    },
+    "bite": {
+      "type": "noul",
+      "instructions": "Are there signs of a bite?"
+    }
+  }
+}

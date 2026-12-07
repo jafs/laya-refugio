@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+from app.i18n import t
+
 
 class Progreso:
     def __init__(self, ruta: Optional[Path]):
@@ -23,6 +25,13 @@ class Progreso:
         with open(self.ruta, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps({"t": round(time.time(), 3), "tipo": tipo, **datos}, ensure_ascii=False) + "\n")
 
-    def avance(self, etapa: str):
+    def fase(self, clave: str, **params: Any) -> None:
+        """Cambio de fase. Lleva el texto en el idioma del script y la clave de app/i18n.py con
+        sus parámetros, para que la web lo pinte en el suyo."""
+        self("fase", texto=t(f"fase.{clave}", **params), clave=clave, params=params)
+
+    def avance(self, clave: str, **params: Any):
         """Una función `(hechas, total)` para `comun.logits_crudos` que informa de cada lote."""
-        return lambda hechas, total: self("avance", etapa=etapa, hechas=hechas, total=total)
+        etapa = t(f"etapa.{clave}", **params)
+        return lambda hechas, total: self("avance", etapa=etapa, clave=clave, params=params,
+                                          hechas=hechas, total=total)

@@ -1,5 +1,7 @@
 # Terminal del refugio
 
+**Español** · [English](README.en.md)
+
 Te doy la bienvenida al refugio de la central eléctrica. Aquí podrás jugar con [Laya](https://huggingface.co/convaiinnovations/laya), un modelo de decisión. Sólo tienes que proporcionarle una situación y un puñado de preguntas cerradas, y te devolverá una respuesta de tu lista con su probabilidad.
 
 Este código acompaña al artículo [Modelos de decisión: el cerebro de un zombi](https://jafs.github.io/articles/posts/20260926.html). Todos los ejemplos ocurren en un apocalipsis zombi, y es que no queda otra que decidir si abrimos la puerta norte para dejar entrar a las personas que buscan refugio, o la mantenemos firmemente cerrada.
@@ -38,7 +40,7 @@ Supongo que ya quieres pasar a la acción, escribe en el terminal:
 ./run.sh          # o .\run.ps1 en PowerShell
 ```
 
-En un navegador ve a <http://localhost:8000>.
+En un navegador ve a <http://localhost:8000>. La terminal habla español e inglés: elige con **ES** / **EN** en la cabecera (la primera vez se guía por el idioma del navegador y luego recuerda tu elección). Los ejemplos fijos cambian de idioma con ella; sus traducciones están en `ejemplos/en/`, con el nombre en inglés y el mismo número delante (`04-puerta-norte.json` → `en/04-north-gate.json`).
 
 La primera vez se descargará el checkpoint multilingüe (unos 650 MB) a la caché de Hugging Face. La terminal te mostrará el progreso mientras tanto. Pero por suerte las siguientes veces puedes apagar la emisora de radio del refugio, ya que se cargará directamente desde la caché.
 
@@ -66,11 +68,14 @@ Siempre puedes personalizar todo aún más, si escribes un .env con alguna de es
 | `LAYA_DEVICE` | `auto` | `auto` (CUDA o MPS si hay, si no CPU), `cpu`, `cuda`, `cuda:1`... |
 | `LAYA_PRECISION` | `auto` | `auto`, `fp16` o `fp32`. Laya usa fp16 en GPU, pero en las tarjetas que no tienen tensor cores el fp16 va varias veces más lento que el fp32; en modo `auto` se detectan y se usa fp32. |
 | `PORT` | `8000` | Puerto HTTP. |
+| `LAYA_IDIOMA` | el del sistema | `es` o `en`: idioma de los mensajes de los scripts (`setup`, `entrenamiento/`). La web tiene su propio selector. |
 | `LAYA_MIS_PRUEBAS` | `mis-pruebas` | Carpeta donde se guardan las pruebas del modo libre. |
 | `LAYA_CALIBRACION` | — | JSON de temperaturas de `entrenamiento/calibrar.py`. Ver [entrenamiento/README.md](entrenamiento/README.md). |
 | `LAYA_MODELO_MULTILINGUAL` | — | Carpeta con un checkpoint propio (el de `entrenamiento/lora.py`) en lugar del de Hugging Face. También `LAYA_MODELO_ENGLISH`. |
 
 ## API
+
+Los mensajes de error y los ejemplos fijos siguen la cabecera `Accept-Language` de la petición (`es` por defecto, `en` para cualquier otro idioma).
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
@@ -106,8 +111,9 @@ Formato de las preguntas:
 app/cerebro.py   descarga única, carga en segundo plano, Router, horda y barajado
 app/main.py      FastAPI: endpoints y ficheros estáticos
 app/pruebas.py   pruebas propias del modo libre (mis-pruebas/*.json)
-ejemplos/        situaciones del refugio en JSON
-static/          la terminal (HTML + JS, sin compilación)
+ejemplos/        situaciones del refugio en JSON (y su traducción en ejemplos/en/)
+static/          la terminal (HTML + JS, sin compilación; textos en static/i18n.js)
+app/i18n.py      textos de la API y de los scripts en español e inglés
 app/entrenos.py  entrenamientos lanzados desde la web, en procesos aparte
 entrenamiento/   calibración y LoRA (ver entrenamiento/README.md)
 tests/           tests de la API con un cerebro falso (no cargan el modelo)

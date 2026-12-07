@@ -20,6 +20,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from .i18n import DEFECTO, ErrorDeEstado, ErrorDeValor, t
+
 RAIZ = Path(__file__).resolve().parent.parent
 NOMBRE_VALIDO = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 ORIGINAL = "original"
@@ -41,14 +43,15 @@ class Orden(BaseModel):
 
 # ------------------------------------------------------------------ cerebros
 
-def cerebros_disponibles(raiz: Path = RAIZ) -> List[Dict[str, Any]]:
-    """El modelo original y cada checkpoint de modelos/, con su calibración si la tienen."""
+def cerebros_disponibles(raiz: Path = RAIZ, idioma: str = DEFECTO) -> List[Dict[str, Any]]:
+    """El modelo original y cada checkpoint de modelos/, con su calibración si la tienen.
+    Las descripciones van en `idioma`."""
     def calibracion(nombre: str) -> Optional[str]:
         ruta = raiz / "calibracion" / f"{nombre}.json"
         return ruta.relative_to(raiz).as_posix() if ruta.is_file() else None
 
     cerebros = [{"id": ORIGINAL, "modelo": None, "calibracion": calibracion("multilingual"),
-                 "descripcion": "Laya multilingüe tal como se descarga"}]
+                 "descripcion": t("entrenos.original", idioma)}]
     carpeta = raiz / "modelos"
     for d in sorted(carpeta.iterdir()) if carpeta.is_dir() else []:
         if not (d / "rl_agent_config.json").is_file() or not NOMBRE_VALIDO.match(d.name):
@@ -57,8 +60,9 @@ def cerebros_disponibles(raiz: Path = RAIZ) -> List[Dict[str, Any]]:
         if (d / "lora.json").is_file():
             info = json.loads((d / "lora.json").read_text(encoding="utf-8"))
         historial = info.get("historial") or [{}]
-        descripcion = (f"LoRA r={info.get('rango')} · {info.get('epocas')} épocas · {info.get('casos')} casos"
-                       f" · validación {historial[-1].get('aciertos', 0):.1%}") if info else "checkpoint local"
+        descripcion = t("entrenos.lora", idioma, rango=info.get("rango"), epocas=info.get("epocas"),
+                        casos=info.get("casos"), aciertos=historial[-1].get("aciertos", 0)) \
+            if info else t("entrenos.local", idioma)
         cerebros.append({"id": d.name, "modelo": d.relative_to(raiz).as_posix(),
                          "calibracion": calibracion(d.name), "descripcion": descripcion,
                          "fecha": info.get("fecha")})
@@ -69,7 +73,7 @@ def buscar_cerebro(nombre: str, raiz: Path = RAIZ) -> Dict[str, Any]:
     for c in cerebros_disponibles(raiz):
         if c["id"] == nombre:
             return c
-    raise ValueError(f"No hay ningún cerebro llamado {nombre!r}")
+    raise ErrorDeValor("entrenos.no_hay_cerebro", nombre=nombre)
 
 
 # ------------------------------------------------------------------ resumen de eventos
@@ -89,7 +93,7 @@ def leer_eventos(ruta: Path) -> List[Dict[str, Any]]:
 
 def resumir(eventos: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Lo que la web necesita para pintar el progreso, sin mandarle cada evento."""
-    r: Dict[str, Any] = {"fase": None, "avance": None, "lote": None, "epocas": [], "curva": [],
+    r: Dict[str, Any] = {"fase": None, "fase_clave": None, "avance": None, "lote": None, "epocas": [], "curva": [],
                          "modelo": None, "validacion_inicial": None, "resultado": None, "fin": None}
     perdidas = []
     for e in eventos:
@@ -97,10 +101,13 @@ def resumir(eventos: List[Dict[str, Any]]) -> Dict[str, Any]:
         if tipo == "inicio":
             r["inicio"] = e
         elif tipo == "fase":
+            # `texto` en el idioma con que se lanzó; `clave` y `params` para que la web lo pinte en
+            # el suyo (los trabajos antiguos solo traen `texto`).
             r["fase"] = e.get("texto")
+            r["fase_clave"] = {"clave": e["clave"], "params": e.get("params") or {}} if e.get("clave") else None
             r["avance"] = None
         elif tipo == "avance":
-            r["avance"] = {k: e.get(k) for k in ("etapa", "hechas", "total")}
+            r["avance"] = {k: e.get(k) for k in ("etapa", "hechas", "total", "clave", "params")}
         elif tipo == "modelo":
             r["modelo"] = e
         elif tipo == "validacion_inicial":
@@ -147,8 +154,7 @@ class Entrenos:
         dispositivo = orden.dispositivo
         if orden.tipo == "lora":
             if not NOMBRE_VALIDO.match(orden.modelo) or orden.modelo == ORIGINAL:
-                raise ValueError("El nombre de la LoRA solo admite minúsculas, números y guiones "
-                                 f"(y no puede ser «{ORIGINAL}»)")
+                raise ErrorDeValor("entrenos.nombre_lora", original=ORIGINAL)
             base += ["--nombre", orden.modelo, "--epocas", str(orden.epocas), "--rango", str(orden.rango),
                      "--dispositivo", dispositivo]
             if orden.max_casos:
@@ -166,14 +172,15 @@ class Entrenos:
             base += ["--modelo", cerebro["modelo"]]
         if orden.tipo == "evaluar" and orden.calibrado:
             if not cerebro["calibracion"]:
-                raise ValueError(f"{orden.modelo} no tiene calibración todavía: calíbralo antes o evalúalo sin ella")
+                raise ErrorDeValor("entrenos.evaluar_sin_calibracion", modelo=orden.modelo)
             base += ["--calibracion", cerebro["calibracion"]]
         return base
 
-    def lanzar(self, orden: Orden) -> Dict[str, Any]:
+    def lanzar(self, orden: Orden, idioma: str = DEFECTO) -> Dict[str, Any]:
+        """Lanza el trabajo. `idioma` es el de lo que imprime el script (su registro)."""
         with self._lock:
             if self._proceso and self._proceso.poll() is None:
-                raise RuntimeError("Ya hay un trabajo en marcha: espera a que termine o cancélalo")
+                raise ErrorDeEstado("entrenos.en_marcha")
             carpeta = self.carpeta / f"{time.strftime('%Y%m%d-%H%M%S')}-{orden.tipo}"
             progreso = carpeta / "progreso.jsonl"
             comando = self.comando(orden, progreso)     # valida la orden antes de crear nada
@@ -181,7 +188,7 @@ class Entrenos:
             (carpeta / "orden.json").write_text(json.dumps(
                 {"orden": orden.model_dump(), "comando": comando, "lanzado": time.time()},
                 ensure_ascii=False, indent=2), encoding="utf-8")
-            entorno = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+            entorno = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "LAYA_IDIOMA": idioma}
             salida = open(carpeta / "salida.log", "w", encoding="utf-8")
             extra = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
             self._proceso = subprocess.Popen(comando, cwd=self.raiz, stdout=salida, stderr=subprocess.STDOUT,

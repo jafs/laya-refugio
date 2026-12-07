@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from .i18n import ErrorDeValor
+
 RAIZ = Path(__file__).resolve().parent.parent
 ID_VALIDO = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -34,9 +36,9 @@ class Prueba(BaseModel):
     @model_validator(mode="after")
     def estado_segun_modo(self):
         if self.modo == "horda" and not self.states:
-            raise ValueError("una prueba de horda necesita al menos un estado en 'states'")
+            raise ErrorDeValor("pruebas.horda_sin_estados")
         if self.modo == "predict" and self.state in (None, ""):
-            raise ValueError("una prueba necesita un estado en 'state'")
+            raise ErrorDeValor("pruebas.sin_estado")
         return self
 
 
@@ -51,7 +53,7 @@ def crear_id(titulo: str) -> str:
 
 def _ruta(id_prueba: str) -> Path:
     if not ID_VALIDO.match(id_prueba):
-        raise ValueError(f"Identificador de prueba no válido: {id_prueba!r}")
+        raise ErrorDeValor("pruebas.id_invalido", id=id_prueba)
     return carpeta() / f"{id_prueba}.json"
 
 

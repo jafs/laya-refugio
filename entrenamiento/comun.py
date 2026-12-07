@@ -256,7 +256,10 @@ def metricas(registros: Sequence[Registro], calibracion: Optional[Dict[str, Any]
 
 def tabla(titulo: str, m: Dict[str, Any]) -> str:
     filas = [("TOTAL", m["total"])] + list(m["por_pregunta"].items())
-    lineas = [titulo, f"  {'pregunta':<14}{'n':>5}{'aciertos':>10}{'seguridad':>11}{'ECE':>8}{'NLL':>8}"]
+    from app.i18n import t
+
+    lineas = [titulo, f"  {t('cli.col_pregunta'):<14}{'n':>5}{t('cli.col_aciertos'):>10}"
+                      f"{t('cli.col_seguridad'):>11}{'ECE':>8}{'NLL':>8}"]
     for nombre, r in filas:
         lineas.append(f"  {nombre:<14}{r['n']:>5}{r['aciertos']:>10.1%}{r['seguridad_media']:>11.1%}"
                       f"{r['ece']:>8.3f}{r['nll']:>8.3f}")
